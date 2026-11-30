@@ -49,6 +49,7 @@ export default function Layout() {
           <Stack.Screen name="sale/new" options={{ title: 'New Grower Showcase' }} />
           <Stack.Screen name="sale/[id]/index" options={{ title: 'Grower Showcase' }} />
           <Stack.Screen name="sale/[id]/post" options={{ title: 'Post the showcase' }} />
+          <Stack.Screen name="sale/[id]/add" options={{ title: 'Add plants' }} />
           <Stack.Screen name="sale/[id]/lot" options={{ title: 'Lot' }} />
           <Stack.Screen name="sale/[id]/claims" options={{ title: 'Claims' }} />
           <Stack.Screen name="sale/[id]/rundown" options={{ title: 'After the showcase' }} />

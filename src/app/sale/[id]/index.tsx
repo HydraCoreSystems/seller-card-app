@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { announcementFor } from '../../../core/announce';
 import { contactDeadlineText, contactHoursOf, deadlineState, saleName } from '../../../core/checkout';
 import { marketZoneOf, yourTimeOf } from '../../../core/marketTime';
+import { ADD_PLANTS_COPY } from '../../../core/sale';
 import { photosOf } from '../../../core/photos';
 import { lastSold, priceMemoryLine } from '../../../core/records';
 import { buildRundown } from '../../../core/rundown';
@@ -66,7 +67,7 @@ export default function SaleScreen() {
           <H>While the sale runs</H>
           <Row>
             <Button title="Record a claim" onPress={() => router.push(`/sale/${sale.id}/claims`)} style={{ flex: 1 }} />
-            <Button kind="secondary" title="Add a lot" onPress={() => router.push(`/sale/${sale.id}/lot`)} style={{ flex: 1 }} />
+            {sale.closedAt ? null : <Button kind="secondary" title={ADD_PLANTS_COPY.button} onPress={() => router.push(`/sale/${sale.id}/add`)} style={{ flex: 1 }} />}
           </Row>
           <Note>The lots below show who is first in line on each one.</Note>
         </Panel>
@@ -110,7 +111,7 @@ export default function SaleScreen() {
 
         <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <H>Lots</H>
-          <Button kind="quiet" title="Add a lot" onPress={() => router.push(`/sale/${sale.id}/lot`)} />
+          {sale.closedAt ? null : <Button kind="quiet" title={ADD_PLANTS_COPY.button} onPress={() => router.push(`/sale/${sale.id}/add`)} />}
         </Row>
         {allPhotos.length ? (
           <Button

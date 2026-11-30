@@ -146,6 +146,8 @@ export interface Sale {
   /** Other rooms or sites where the same plants are listed. */
   crossListing: string;
   lots: Lot[];
+  /** The highest lot number this sale has ever given out, so a number is never handed out twice. */
+  lastLotNumber?: number;
   /** YYYY-MM-DD, stamped when the seller reaches the last card on the posting screen. Feeds the first sale checklist. */
   postedAt?: string;
   /** The last comment thread pasted into the claim tracker for this sale. */
