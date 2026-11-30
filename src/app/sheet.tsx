@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { readSaleSheet, saleSheet, sheetRowsFromBytes, sheetTitle, type SheetRead } from '../core/saleSheet';
 import { formatPrice, plantDisplayName } from '../core/text';
+import { SHEET_COPY as C, SHEET_FILE_NAME } from '../core/sheetCopy';
 import { holdSheetLots } from '../lib/pendingSheet';
 import { pickSheetBytes, shareSaleSheet } from '../lib/saleSheetFile';
 import { useStore } from '../lib/store';
@@ -13,9 +14,18 @@ export default function SheetScreen() {
   const { profile } = useStore();
   const [read, setRead] = useState<SheetRead | null>(null);
   const [busy, setBusy] = useState(false);
+  const [getting, setGetting] = useState<'idle' | 'working' | 'shared' | 'failed'>('idle');
   if (!profile) return <Screen><Note>Set up your profile first.</Note></Screen>;
 
-  const blank = () => shareSaleSheet('Sale_Sheet_blank.xlsx', saleSheet(profile, null), sheetTitle(profile.defaultFormat)).catch(() => undefined);
+  const blank = async () => {
+    setGetting('working');
+    try {
+      await shareSaleSheet(SHEET_FILE_NAME, saleSheet(profile, null), sheetTitle(profile.defaultFormat));
+      setGetting('shared');
+    } catch {
+      setGetting('failed');
+    }
+  };
 
   const pick = async () => {
     setBusy(true);
@@ -45,12 +55,15 @@ export default function SheetScreen() {
     <Screen footer={footer}>
       {!read ? (
         <>
-          <Note>
-            Type a whole showcase at a keyboard. Get a blank Sale Sheet, save it to Google Drive, and fill it in with Google
-            Sheets or Excel: one lot per row. Then import it here and the app builds the lots in order.
-          </Note>
-          <Note>Photos stay on the phone. After import, each lot waits for its photo.</Note>
-          <Button kind="secondary" title="Get a blank Sale Sheet" onPress={blank} style={{ marginBottom: 10 }} />
+          <Note>{C.intro}</Note>
+          <H>{C.stepsTitle}</H>
+          {C.steps.map((t, i) => (
+            <Note key={t}>{`${i + 1}. ${t}`}</Note>
+          ))}
+          <Note>{C.photos}</Note>
+          <Button kind="secondary" title={getting === 'working' ? C.getting : C.get} disabled={getting === 'working'} onPress={blank} style={{ marginBottom: 10 }} />
+          {getting === 'shared' ? <Note>{C.afterShare}</Note> : null}
+          {getting === 'failed' ? <Note tone="warn">{C.failed}</Note> : null}
         </>
       ) : null}
       <Button

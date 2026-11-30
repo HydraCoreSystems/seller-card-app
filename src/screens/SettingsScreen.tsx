@@ -16,6 +16,7 @@ import { useBackup } from '../lib/backupContext';
 import { pickDataText } from '../lib/dataFile';
 import { restoreFromFileText } from '../lib/driveBackup';
 import { shareTextFile } from '../lib/exportFile';
+import { FEEDBACK_COPY } from '../core/feedback';
 import { useStore } from '../lib/store';
 import { Reveal } from '../ui/botanical';
 import { FormSetup } from '../ui/FormSetup';
@@ -215,6 +216,7 @@ export default function SettingsScreen() {
         <Text style={{ color: colors.ink, marginBottom: 8 }}>{C.version} {Constants.expoConfig?.version ?? ''}</Text>
         {SKRYBIX_GUIDE_URL ? <Button kind="quiet" title={C.guide} onPress={() => Linking.openURL(SKRYBIX_GUIDE_URL).catch(() => undefined)} /> : null}
         {PRIVACY_URL ? <Button kind="quiet" title={C.privacy} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => undefined)} /> : null}
+        <Button kind="secondary" title={FEEDBACK_COPY.entry} onPress={() => router.push('/feedback')} style={{ marginBottom: 6 }} />
         <Button kind="quiet" title={C.terms} onPress={() => Linking.openURL(TERMS_URL).catch(() => undefined)} />
       </Panel>
     </Screen>
