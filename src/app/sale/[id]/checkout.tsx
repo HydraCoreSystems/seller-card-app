@@ -4,7 +4,7 @@ import { Share, Text, View } from 'react-native';
 import { closeoutComment, contactLine, formReminder, readResponses, winnerMessage } from '../../../core/checkout';
 import { PRO_PRIVACY } from '../../../core/pro';
 import { sheetRowsFromBytes } from '../../../core/saleSheet';
-import { formatDeadline } from '../../../core/secondChance';
+import { formatDeadlineForSeller } from '../../../core/secondChance';
 import { pickSheetBytes } from '../../../lib/saleSheetFile';
 import { useSale, useStore } from '../../../lib/store';
 import { useCheckout } from '../../../lib/useCheckout';
@@ -53,8 +53,8 @@ export default function CheckoutScreen() {
         {deadline.state === 'none'
           ? 'No deadline yet. Add when the sale ends on the showcase screen, or close the showcase from the rundown.'
           : deadline.state === 'open'
-            ? `Winners have until ${formatDeadline(deadline.ms, room.timeZone)}. That’s about ${deadline.hoursLeft} ${deadline.hoursLeft === 1 ? 'hour' : 'hours'} from now.`
-            : `The deadline passed ${formatDeadline(deadline.ms, room.timeZone)}.`}
+            ? `Winners have until ${formatDeadlineForSeller(deadline.ms, room)}. That’s about ${deadline.hoursLeft} ${deadline.hoursLeft === 1 ? 'hour' : 'hours'} from now.`
+            : `The deadline passed ${formatDeadlineForSeller(deadline.ms, room)}.`}
       </Note>
       <Text style={{ color: colors.soft, fontSize: 13, marginBottom: 8 }}>{contactLine(sale, room)}</Text>
 

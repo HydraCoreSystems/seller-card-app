@@ -1,3 +1,4 @@
+import { marketLabelOf } from '../marketTime';
 import { SHORT_DAYS, formatPrice, formatSaleTime, joinWords, plantDisplayName } from '../text';
 import { locationText } from '../venues';
 import type { Lot, Profile, Sale, SaleKind } from '../types';
@@ -18,12 +19,12 @@ export function lotName(lot: Lot): string {
 
 export function opensLine(sale: Sale, profile: Profile): string | null {
   if (!sale.opens) return null;
-  return `Opens ${formatSaleTime(sale.opens, profile.timeZone)}`;
+  return `Opens ${formatSaleTime(sale.opens, marketLabelOf(profile))}`;
 }
 
 export function closesLine(sale: Sale, profile: Profile): string | null {
   if (sale.kind !== 'auction' || !sale.closes) return null;
-  return `Closes ${formatSaleTime(sale.closes, profile.timeZone)}`;
+  return `Closes ${formatSaleTime(sale.closes, marketLabelOf(profile))}`;
 }
 
 export function labeled(label: string, value: string): string | null {

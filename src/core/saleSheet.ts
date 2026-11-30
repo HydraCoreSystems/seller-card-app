@@ -3,6 +3,7 @@
  * profile sits at the top, then one row per lot under fixed headings. The same shape goes out and
  * comes back in; the columns never change. Pictures don't travel in it, and it says so.
  */
+import { marketLabelOf } from './marketTime';
 import { strFromU8 } from 'fflate';
 import { originLine, SHOWCASE } from './brand';
 import { COMMONS_MARKET, VERIFIED_GROWER, growerNumber } from './formats/commons';
@@ -46,7 +47,7 @@ export function saleSheet(profile: Profile, sale: Sale | null, state: Map<number
     [formatId === 'commons' ? `${VERIFIED_GROWER} No.` : 'Seller number', number || null],
     ['Shipping', shippingLine(profile)?.replace(/^Shipping: /, '') ?? null],
     ['Payment', profile.payment.trim() || null],
-    ['Time zone', profile.timeZone.trim() || null],
+    ['Time zone', marketLabelOf(profile)],
     ['Showcase', showcase],
   ];
   const top: CellValue[][] = [

@@ -21,7 +21,7 @@ import {
   type RundownBuyer,
   type RundownLot,
 } from '../../../core/rundown';
-import { formatDeadline, offerMessage, secondChances, windowMs, type ChanceCard } from '../../../core/secondChance';
+import { formatDeadlineForSeller, offerMessage, secondChances, windowMs, type ChanceCard } from '../../../core/secondChance';
 import { formatDay, formatPrice } from '../../../core/text';
 import type { Profile } from '../../../core/types';
 import { sharePdf } from '../../../lib/exportPdf';
@@ -120,7 +120,7 @@ export default function RundownScreen() {
       {sale.closedAt ? (
         <Note>
           Closed {formatDay(sale.closedAt)}. Every clear winner is in your sales record.
-          {payBy && payBy > now ? ` Winners have until ${formatDeadline(payBy, profile.timeZone)} to pay.` : ''}
+          {payBy && payBy > now ? ` Winners have until ${formatDeadlineForSeller(payBy, profile)} to pay.` : ''}
         </Note>
       ) : null}
       {leftovers.length ? (
@@ -157,8 +157,8 @@ export default function RundownScreen() {
               deadline.state === 'none'
                 ? 'No contact deadline yet.'
                 : deadline.state === 'open'
-                  ? `Winners have until ${formatDeadline(deadline.ms, profile.timeZone)} to send the form.`
-                  : `The contact deadline passed ${formatDeadline(deadline.ms, profile.timeZone)}.`
+                  ? `Winners have until ${formatDeadlineForSeller(deadline.ms, profile)} to send the form.`
+                  : `The contact deadline passed ${formatDeadlineForSeller(deadline.ms, profile)}.`
             }
             noContact={noContact.length}
             paidNoForm={noForm.map((r) => r.buyer)}
@@ -341,12 +341,12 @@ function ChanceView({ card, saleId, profile, window, reminder }: { card: ChanceC
           // The answer deadline is a gold chip with the clock time, set into the same sentence.
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4, marginBottom: 8 }}>
             <Text style={{ color: colors.soft }}>Offered to {runner}. They have until</Text>
-            <DeadlineChip>{formatDeadline(card.dueMs, profile.timeZone)}</DeadlineChip>
+            <DeadlineChip>{formatDeadlineForSeller(card.dueMs, profile)}</DeadlineChip>
             <Text style={{ color: colors.soft }}>to answer.</Text>
           </View>
         ) : (
           <Text style={{ color: colors.soft, marginBottom: 8 }}>
-            Offered to {runner}. They have until {formatDeadline(card.dueMs, profile.timeZone)} to answer.
+            Offered to {runner}. They have until {formatDeadlineForSeller(card.dueMs, profile)} to answer.
           </Text>
         )}
         <Row style={{ marginBottom: 6 }}>

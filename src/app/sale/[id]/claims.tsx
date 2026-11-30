@@ -1,10 +1,11 @@
+import { marketToday } from '../../../core/marketTime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { buyerHistory, buyerKey, historyLine } from '../../../core/buyers';
 import { cleanMentions, showTime, type Claim } from '../../../core/claims';
 import { priceIn } from '../../../core/rundown';
-import { formatPrice, plantDisplayName, toDay } from '../../../core/text';
+import { formatPrice, plantDisplayName } from '../../../core/text';
 import type { Lot } from '../../../core/types';
 import { claimOptions, readClaims } from '../../../core/claimReport';
 import { EMPTY_DRAFT, leftOutCount, leftOutLines, looksLikeThread, mergeIntoThread, readIntake, type IntakeDraft } from '../../../core/intake';
@@ -75,7 +76,7 @@ export default function ClaimsScreen() {
         plantName: lot ? plantDisplayName(lot.name, lot.noid) : label ?? `Lot ${lotNumber}`,
         buyer,
         price: lot?.price ?? priceIn(label),
-        date: toDay(new Date()),
+        date: marketToday(store.profile),
       },
       lot?.plantId,
     );

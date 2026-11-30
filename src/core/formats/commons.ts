@@ -1,3 +1,4 @@
+import { marketLabelOf } from '../marketTime';
 import { MARKET_LISTING, originLine, SHOWCASE } from '../brand';
 import { formatPrice, formatSaleTime, joinLines } from '../text';
 import type { FormatId, Lot, Profile, Sale, SaleKind } from '../types';
@@ -40,7 +41,7 @@ function alsoListed(crossListing: string): string {
 }
 
 function closesText(sale: Pick<Sale, 'kind' | 'closes'>, profile: Profile): string | null {
-  return sale.kind === 'auction' && sale.closes ? formatSaleTime(sale.closes, profile.timeZone) : null;
+  return sale.kind === 'auction' && sale.closes ? formatSaleTime(sale.closes, marketLabelOf(profile)) : null;
 }
 
 function termsLines(profile: Profile, crossListing: string) {
@@ -80,7 +81,7 @@ export const commons: CardFormat = {
       sale.lots.length
         ? `${auction ? `${SHOWCASE} auction` : SHOWCASE}: ${sale.lots.length} plants, each on its own ${MARKET_LISTING} in the comments below`
         : null,
-      sale.opens ? `Opens ${formatSaleTime(sale.opens, profile.timeZone)}` : null,
+      sale.opens ? `Opens ${formatSaleTime(sale.opens, marketLabelOf(profile))}` : null,
       auction && closes ? `Closes ${closes}` : null,
       auction && sale.closeCall.trim() ? sale.closeCall.trim() : null,
       ...termsLines(profile, sale.crossListing),

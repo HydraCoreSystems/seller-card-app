@@ -1,3 +1,4 @@
+import { marketToday } from '../core/marketTime';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -5,7 +6,7 @@ import { flatShipping } from '../core/chase';
 import { hasUncountedShipping, periodOf, seasonCsv, seasonTotals, type PeriodTotals, type Span } from '../core/season';
 import { keptWords, profitPeriods, type PeriodMoney } from '../core/profit';
 import { PROFIT_COUNTED, PROFIT_TEASER } from '../core/profitCopy';
-import { formatPrice, toDay } from '../core/text';
+import { formatPrice } from '../core/text';
 import { shareTextFile } from '../lib/exportFile';
 import { useStore } from '../lib/store';
 import { Button, Choice, Note, Panel, Screen, colors } from '../ui/kit';
@@ -14,7 +15,7 @@ export default function TotalsScreen() {
   const { records, sales, profile, plants, pro } = useStore();
   const [span, setSpan] = useState<Span>('month');
   const fallback = flatShipping(profile?.shipping ?? '');
-  const today = toDay(new Date());
+  const today = marketToday(profile);
   const year = today.slice(0, 4);
   const periods = seasonTotals(records, sales, span, fallback);
   // The period you're in comes first, even before anything has sold in it.

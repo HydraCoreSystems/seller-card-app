@@ -1,3 +1,4 @@
+import { MARKET_ZONES, deviceZone, marketLabelOf, marketToday, marketZoneOf, offsetAt, zoneChoiceOf, zoneLabelOf, zonePatch } from '../core/marketTime';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -9,7 +10,6 @@ import { TERMS_URL } from '../core/entitlement';
 import { STAMP_TEXT_LIMIT, type CardDefaults, type StampPosition, type StampStrength, BAND_ALPHA } from '../core/settings';
 import { SETTINGS_COPY as C } from '../core/settingsCopy';
 import { stampText } from '../core/stamp';
-import { toDay } from '../core/text';
 import { defaultVenue, venuesOf, withVenues } from '../core/venues';
 import { isPhil } from '../core/variant';
 import { useBackup } from '../lib/backupContext';
@@ -90,7 +90,8 @@ export default function SettingsScreen() {
   };
 
   const s = settings.stamp;
-  const sample = stampText(profile?.sellerName || 'Your name', '', toDay(new Date()), null, room?.name ?? '').main;
+  const [openedAt] = useState(() => Date.now());
+  const sample = stampText(profile?.sellerName || 'Your name', '', marketToday(profile), null, room?.name ?? '').main;
 
   return (
     <Screen footer={<Button kind="secondary" title="Done" onPress={() => router.back()} />} lush>
@@ -113,6 +114,16 @@ export default function SettingsScreen() {
           <SaveField label={C.shippingLabel} value={lineOf('shipping')} onSave={(v) => saveLine('shipping', v)} placeholder={C.shippingPlaceholder} multiline />
           <SaveField label={C.paymentLabel} value={lineOf('payment')} onSave={(v) => saveLine('payment', v)} placeholder={C.paymentPlaceholder} multiline />
           <Note>{C.moreInProfile}</Note>
+          <Choice
+            label="Market time zone"
+            value={zoneChoiceOf(profile)}
+            options={MARKET_ZONES.map((z) => ({ value: z.label, label: z.label }))}
+            onChange={(v) => store.saveProfile({ ...profile, ...zonePatch(v) })}
+          />
+          <Note>
+            Market time zone: {marketLabelOf(profile)}. Every sale time, deadline and card line is read in it.
+            {offsetAt(openedAt, marketZoneOf(profile)) !== offsetAt(openedAt, deviceZone()) ? ` This phone is on ${zoneLabelOf(deviceZone())} time, so your own time shows beside each market time.` : ''}
+          </Note>
           <Button kind="secondary" title={C.openProfile} onPress={() => router.push('/profile')} />
         </Panel>
       )}

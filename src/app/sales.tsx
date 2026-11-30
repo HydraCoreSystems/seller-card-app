@@ -1,8 +1,9 @@
+import { marketToday } from '../core/marketTime';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { searchRecords, recordsToCsv } from '../core/records';
-import { formatDay, formatPrice, parsePrice, toDay } from '../core/text';
+import { formatDay, formatPrice, parsePrice } from '../core/text';
 import { shareTextFile } from '../lib/exportFile';
 import { useStore } from '../lib/store';
 import { EmptyState } from '../ui/EmptyState';
@@ -29,7 +30,7 @@ export default function SalesScreen() {
           kind="secondary"
           title="Export file"
           disabled={!store.records.length}
-          onPress={() => shareTextFile(`sales_${toDay(new Date())}.csv`, recordsToCsv(store.records), 'text/csv')}
+          onPress={() => shareTextFile(`sales_${marketToday(store.profile)}.csv`, recordsToCsv(store.records), 'text/csv')}
           style={{ flex: 1 }}
         />
         <Button kind="secondary" title={adding ? 'Cancel' : 'Add by hand'} onPress={() => setAdding(!adding)} style={{ flex: 1 }} />
@@ -50,7 +51,7 @@ export default function SalesScreen() {
                 plantName: plantName.trim(),
                 buyer: buyer.trim(),
                 price: parsePrice(price),
-                date: toDay(new Date()),
+                date: marketToday(store.profile),
               });
               setPlantName('');
               setBuyer('');

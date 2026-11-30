@@ -1,3 +1,4 @@
+import { marketToday } from '../core/marketTime';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buyerKey } from '../core/buyers';
 import type { BackupData } from '../core/backup';
@@ -8,7 +9,6 @@ import { numberLots } from '../core/sale';
 import { plantsOnList, type SheetLot } from '../core/saleSheet';
 import { applyFulfillment, applyPayment, plantIdsFor } from '../core/mutations';
 import { DEFAULT_PAY_WINDOW, applyOffer, applySettle, windowMs } from '../core/secondChance';
-import { toDay } from '../core/text';
 import type { CheckoutResponse, Fulfillment, Lot, Plant, Profile, Sale, SaleRecord, SaleTemplate } from '../core/types';
 import { resolveProfile, venuesOf, withVenues } from '../core/venues';
 import { readGuide, type GuideState } from '../core/guide';
@@ -230,7 +230,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const picked = plantIds
           .map((id) => data.plants.find((p) => p.id === id))
           .filter((p): p is Plant => !!p);
-        const sale: Sale = { ...settings, id: newId(), lots: numberLots(picked), createdAt: toDay(new Date()) };
+        const sale: Sale = { ...settings, id: newId(), lots: numberLots(picked), createdAt: marketToday(data.profile) };
         update((d) => ({ sales: [sale, ...d.sales] }));
         return sale;
       },
@@ -240,14 +240,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .map((k) => waiting.find((l) => l.key === k))
           .filter((l) => !!l)
           .map((l, i) => ({ ...l.lot, number: i + 1 }));
-        const sale: Sale = { ...settings, id: newId(), lots, createdAt: toDay(new Date()) };
+        const sale: Sale = { ...settings, id: newId(), lots, createdAt: marketToday(data.profile) };
         update((d) => ({ sales: [sale, ...d.sales], leftoversDone: [...d.leftoversDone, ...keys] }));
         return sale;
       },
       importSale: (rows, settings) => {
         // A row naming a plant already on the list, still for sale, uses that plant and its photo.
         const onList = plantsOnList(data.plants, rows);
-        const today = toDay(new Date());
+        const today = marketToday(data.profile);
         const added: Plant[] = [];
         const lots: Lot[] = rows.map((r, i) => {
           let plant = onList[i];
@@ -265,7 +265,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveSale: (sale) => update((d) => ({ sales: d.sales.map((s) => (s.id === sale.id ? sale : s)) })),
       closeSale: (sale, winners, unclaimed, claimOrder) =>
         update((d) => {
-          const date = toDay(new Date());
+          const date = marketToday(data.profile);
           const sold = new Set(plantIdsFor(sale, winners.map((w) => w.lotNumber)));
           const closed = {
             ...sale,
@@ -298,7 +298,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((d) => {
           const sale = d.sales.find((s) => s.id === saleId);
           if (!sale) return {};
-          const next = applySettle(sale, d.records, { lot, outcome, id: newId(), date: toDay(new Date()) });
+          const next = applySettle(sale, d.records, { lot, outcome, id: newId(), date: marketToday(data.profile) });
           const sold = new Set(outcome === 'took' ? plantIdsFor(sale, [lot]) : []);
           return {
             records: next.records,
@@ -312,7 +312,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           records: [{ ...entry, id: newId() }, ...d.records],
           plants: plantId ? d.plants.map((p) => (p.id === plantId ? { ...p, sold: true } : p)) : d.plants,
         })),
-      setPayment: (saleId, buyer, payment) => update((d) => applyPayment(d, saleId, buyer, payment, toDay(new Date()))),
+      setPayment: (saleId, buyer, payment) => update((d) => applyPayment(d, saleId, buyer, payment, marketToday(data.profile))),
       saveBuyerNote: (buyer, note) =>
         update((d) => {
           const notes = { ...d.buyerNotes };

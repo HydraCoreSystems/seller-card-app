@@ -2,7 +2,8 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { announcementFor } from '../../../core/announce';
-import { contactDeadlineText, contactHoursOf, saleName } from '../../../core/checkout';
+import { contactDeadlineText, contactHoursOf, deadlineState, saleName } from '../../../core/checkout';
+import { marketZoneOf, yourTimeOf } from '../../../core/marketTime';
 import { photosOf } from '../../../core/photos';
 import { lastSold, priceMemoryLine } from '../../../core/records';
 import { buildRundown } from '../../../core/rundown';
@@ -93,7 +94,7 @@ export default function SaleScreen() {
               options={CONTACT_HOURS.map((h) => ({ value: String(h), label: `${h} hours` }))}
               onChange={(v) => store.saveSale({ ...sale, contactHours: Number(v) })}
             />
-            {contactDeadlineText(sale, profile) ? <Note>The deadline prints as {contactDeadlineText(sale, profile)}.</Note> : null}
+            {contactDeadlineText(sale, profile) ? <Note>The deadline prints as {contactDeadlineText(sale, profile)}{deadlineYours(sale, profile)}.</Note> : null}
             <Field
               label="What your checkout form calls this sale"
               value={sale.name ?? ''}
@@ -205,4 +206,11 @@ export default function SaleScreen() {
       </Screen>
     </>
   );
+}
+
+/** " (4:00 PM your time)" when this phone's clock differs from the market's, else nothing. */
+function deadlineYours(sale: Parameters<typeof deadlineState>[0], profile: Parameters<typeof deadlineState>[1]): string {
+  const dl = deadlineState(sale, profile, Date.now());
+  const mine = dl.state === 'none' ? null : yourTimeOf(dl.ms, marketZoneOf(profile));
+  return mine ? ` (${mine})` : '';
 }

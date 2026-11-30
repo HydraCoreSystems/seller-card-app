@@ -1,3 +1,4 @@
+import { MARKET_ZONES, zoneChoiceOf, zonePatch } from '../core/marketTime';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, Text } from 'react-native';
@@ -16,7 +17,6 @@ import { GuideEntries } from '../ui/GuideEntries';
 import { Button, Checkboxes, Choice, Field, H, Note, Panel, Screen, colors } from '../ui/kit';
 import { ProExplainer } from '../ui/ProExplainer';
 
-const ZONES = ['Eastern', 'Central', 'Mountain', 'Pacific', 'Alaska', 'Hawaii'];
 const DAY_OPTIONS = SHORT_DAYS.map((label, value) => ({ value, label }));
 
 export default function ProfileClassic() {
@@ -30,7 +30,8 @@ export default function ProfileClassic() {
     zipFill.current = next.fill;
     setP((x) => ({ ...x, zip, city: next.city, state: next.state }));
   };
-  const zoneIsListed = ZONES.includes(p.timeZone);
+  const zoneChoice = zoneChoiceOf(p);
+  const zoneIsListed = zoneChoice !== 'other';
   const ready = p.sellerName.trim().length > 0;
 
   return (
@@ -93,10 +94,10 @@ export default function ProfileClassic() {
         multiline
       />
       <Choice
-        label="Your time zone"
-        value={zoneIsListed ? p.timeZone : 'other'}
-        options={[...ZONES.map((z) => ({ value: z, label: z })), { value: 'other', label: 'Other' }]}
-        onChange={(v) => set('timeZone')(v === 'other' ? '' : v)}
+        label="Market time zone"
+        value={zoneChoice}
+        options={[...MARKET_ZONES.map((z) => ({ value: z.label, label: z.label })), { value: 'other', label: 'Other' }]}
+        onChange={(v) => setP((x) => ({ ...x, ...zonePatch(v) }))}
       />
       {!zoneIsListed ? (
         <Field label="Time zone as it should read on cards" value={p.timeZone} onChangeText={set('timeZone')} placeholder="UK time" />

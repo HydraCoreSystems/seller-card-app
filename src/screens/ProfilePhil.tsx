@@ -1,3 +1,4 @@
+import { MARKET_ZONES, zoneChoiceOf, zonePatch } from '../core/marketTime';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
@@ -16,7 +17,6 @@ import { FormSetup } from '../ui/FormSetup';
 import { ProExplainer } from '../ui/ProExplainer';
 import { GuideEntries } from '../ui/GuideEntries';
 
-const ZONES = ['Eastern', 'Central', 'Mountain', 'Pacific', 'Alaska', 'Hawaii'];
 const DAY_OPTIONS = SHORT_DAYS.map((label, value) => ({ value, label }));
 
 export default function ProfilePhil() {
@@ -27,7 +27,8 @@ export default function ProfilePhil() {
   const [defaultId, setDefaultId] = useState(() => defaultVenue(start).id);
   const [editingId, setEditingId] = useState(defaultId);
   const set = <K extends keyof Profile>(k: K) => (v: Profile[K]) => setP((x) => ({ ...x, [k]: v }));
-  const zoneIsListed = ZONES.includes(p.timeZone);
+  const zoneChoice = zoneChoiceOf(p);
+  const zoneIsListed = zoneChoice !== 'other';
   const ready = p.sellerName.trim().length > 0;
   const room = venues.find((v) => v.id === editingId) ?? venues[0];
   const setRoom = <K extends keyof Venue>(k: K) => (v: Venue[K]) => setVenues((all) => all.map((x) => (x.id === room.id ? { ...x, [k]: v } : x)));
@@ -94,10 +95,10 @@ export default function ProfilePhil() {
         hint="Leave blank if it's the same as your seller name. The claim tracker uses it to spot your lot comments."
       />
       <Choice
-        label="Your time zone"
-        value={zoneIsListed ? p.timeZone : 'other'}
-        options={[...ZONES.map((z) => ({ value: z, label: z })), { value: 'other', label: 'Other' }]}
-        onChange={(v) => set('timeZone')(v === 'other' ? '' : v)}
+        label="Market time zone"
+        value={zoneChoice}
+        options={[...MARKET_ZONES.map((z) => ({ value: z.label, label: z.label })), { value: 'other', label: 'Other' }]}
+        onChange={(v) => setP((x) => ({ ...x, ...zonePatch(v) }))}
       />
       {!zoneIsListed ? (
         <Field label="Time zone as it should read on cards" value={p.timeZone} onChangeText={set('timeZone')} placeholder="UK time" />

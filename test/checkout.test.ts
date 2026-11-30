@@ -81,7 +81,7 @@ describe('the buyer contact deadline line', () => {
 });
 
 describe('deadline states', () => {
-  const end = saleTimeMs({ day: '2026-11-01', time: '21:00' });
+  const end = saleTimeMs({ day: '2026-11-01', time: '21:00' }, 'America/New_York');
   const deadline = end + 24 * 3_600_000;
 
   it('has no deadline until the sale has an end or is closed', () => {
@@ -402,7 +402,7 @@ describe('the checkout form', () => {
 
   it('keeps the form link out of the closeout comment, and puts it only in a winner message and a reminder, each for one named winner', () => {
     const url = 'https://docs.google.com/forms/d/e/X/viewform?entry.1=Fall';
-    const by = saleTimeMs({ day: '2026-11-02', time: '21:00' });
+    const by = saleTimeMs({ day: '2026-11-02', time: '21:00' }, 'America/New_York');
     const comment = closeoutComment(sale(), room1());
     // Nothing in the comment points anyone at a form: no link, no web address, no mention of a form at all.
     expect(comment).not.toContain(url);

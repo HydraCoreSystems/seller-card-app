@@ -38,7 +38,7 @@ export function reminderMessage(
     ...totals,
     '',
     profile.payment.trim() ? `Payment: ${profile.payment.trim()}` : null,
-    payByMs !== null ? `Please send it by ${formatDeadline(payByMs, profile.timeZone)}.` : null,
+    payByMs !== null ? `Please send it by ${formatDeadline(payByMs, profile)}.` : null,
     'Thank you!',
   ]);
 }

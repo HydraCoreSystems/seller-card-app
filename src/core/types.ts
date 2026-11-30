@@ -17,6 +17,8 @@ export interface Profile {
   payment: string;
   /** Short time zone label shown on cards, like "Central". */
   timeZone: string;
+  /** The named zone the seller's market runs on, like America/New_York. Every market time is read in it. Eastern when unset. */
+  marketZone?: string;
   /** The seller's standard claim rules, prefilled into every sale. */
   claimRules: string;
   defaultFormat: FormatId;

@@ -1,7 +1,7 @@
+import { marketToday } from '../core/marketTime';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { markerFor, stampFor } from '../core/marker';
-import { toDay } from '../core/text';
 import type { Profile } from '../core/types';
 import { stampKey } from '../core/settings';
 import { saveToGallery, stampPhoto } from '../lib/stampPhoto';
@@ -16,7 +16,7 @@ const cache = new Map<string, Promise<string>>();
  * Makes (once) the stamped copy of a photo for today. The profile is the one resolved for the
  * room the photo is for, so the band, the number and the circle all come from that room.
  */
-export function getStamped(photoUri: string, profile: Profile, day = toDay(new Date())): Promise<string> {
+export function getStamped(photoUri: string, profile: Profile, day = marketToday(profile)): Promise<string> {
   const style = stampStyle();
   // With the watermark off, the photo goes out as it is: no band and no circle.
   if (!style.on) return Promise.resolve(photoUri);

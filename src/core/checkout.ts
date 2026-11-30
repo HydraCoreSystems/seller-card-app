@@ -10,6 +10,7 @@ import { SHOWCASE } from './brand';
 import { buyerKey, firstName } from './buyers';
 import { flatShipping } from './chase';
 import type { RundownBuyer } from './rundown';
+import { marketLabelOf, marketZoneOf, msToWall, wallToMs } from './marketTime';
 import { formatDeadline, runnerUp, type ChanceCard } from './secondChance';
 import { MONTHS, formatDay, formatPrice, formatSaleTime, joinLines, parseDay } from './text';
 import type { CheckoutResponse, Fulfillment, Profile, Sale, SaleRecord, SaleTime } from './types';
@@ -36,11 +37,9 @@ export function addHours(t: SaleTime, hours: number): SaleTime {
   return { day, time: `${String(moved.getUTCHours()).padStart(2, '0')}:${String(moved.getUTCMinutes()).padStart(2, '0')}` };
 }
 
-/** A sale time as milliseconds on this phone's clock. */
-export function saleTimeMs(t: SaleTime): number {
-  const { y, m, d } = parseDay(t.day);
-  const [hh, mm] = t.time.split(':').map(Number);
-  return new Date(y, m - 1, d, hh, mm).getTime();
+/** A sale time as one instant. The time is the market's, so it is read in the market's zone, not the phone's. */
+export function saleTimeMs(t: SaleTime, zone: string): number {
+  return wallToMs(t, zone);
 }
 
 const hoursWord = (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`;
@@ -48,7 +47,10 @@ const hoursWord = (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`;
 /** The deadline as a real clock time, like "Monday, November 2 at 8:00 PM Eastern". Null until the sale's end is known. */
 export function contactDeadlineText(sale: Sale, profile: Profile): string | null {
   const end = saleEnd(sale);
-  return end ? formatSaleTime(addHours(end, contactHoursOf(sale, profile)), profile.timeZone) : null;
+  if (!end) return null;
+  // Whole hours after the end are real hours, so a daylight saving change inside the window is counted.
+  const zone = marketZoneOf(profile);
+  return formatSaleTime(msToWall(wallToMs(end, zone) + contactHoursOf(sale, profile) * 3_600_000, zone), marketLabelOf(profile));
 }
 
 /**
@@ -74,7 +76,7 @@ export type DeadlineState =
  */
 export function deadlineState(sale: Sale, profile: Profile, now: number): DeadlineState {
   const end = saleEnd(sale);
-  const startMs = end ? saleTimeMs(end) : sale.closedMs ?? null;
+  const startMs = end ? saleTimeMs(end, marketZoneOf(profile)) : sale.closedMs ?? null;
   if (startMs === null) return { state: 'none' };
   const ms = startMs + contactHoursOf(sale, profile) * 3_600_000;
   return now >= ms ? { state: 'passed', ms } : { state: 'open', ms, hoursLeft: Math.ceil((ms - now) / 3_600_000) };
@@ -273,7 +275,7 @@ export function winnerMessage(row: Pick<CheckoutRow, 'buyer' | 'lots' | 'plantsT
     total,
     '',
     `Please fill in this short form with your shipping details and how you’ll pay: ${formUrl}`,
-    deadlineMsAt !== null ? `I need it by ${formatDeadline(deadlineMsAt, profile.timeZone)}, or your plants go to the next in line.` : null,
+    deadlineMsAt !== null ? `I need it by ${formatDeadline(deadlineMsAt, profile)}, or your plants go to the next in line.` : null,
   ]);
 }
 
@@ -282,7 +284,7 @@ export function formReminder(row: Pick<CheckoutRow, 'buyer' | 'lots'>, profile: 
   return joinLines([
     `Hi ${firstName(row.buyer)}! I haven’t gotten your checkout form yet for ${row.lots.map((l) => `lot ${l.number}`).join(', ')}.`,
     `Here’s the link: ${formUrl}`,
-    deadlineMsAt !== null ? `Please send it by ${formatDeadline(deadlineMsAt, profile.timeZone)}.` : null,
+    deadlineMsAt !== null ? `Please send it by ${formatDeadline(deadlineMsAt, profile)}.` : null,
     'Thank you!',
   ]);
 }
