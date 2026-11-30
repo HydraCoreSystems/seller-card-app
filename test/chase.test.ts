@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { wallToMs } from '../src/core/marketTime';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -22,7 +23,7 @@ const records: SaleRecord[] = r0.lots
   .filter((l) => l.winner)
   .map((l) => ({ id: `r${l.number}`, saleId: 'purge', lotNumber: l.number, plantName: l.name, buyer: l.winner!, price: l.price, date: '2026-10-23' }));
 const jo = r0.buyers.find((b) => b.name === 'Jo Banks')!;
-const payBy = new Date(2026, 9, 24, 19, 0).getTime();
+const payBy = wallToMs({ day: '2026-10-24', time: '19:00' }, 'America/New_York');
 
 describe('flat shipping', () => {
   it('reads one plain amount and nothing else', () => {
