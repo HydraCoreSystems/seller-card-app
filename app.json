@@ -13,7 +13,8 @@
         "NSCameraUsageDescription": "Take plant photos for your listings.",
         "NSPhotoLibraryUsageDescription": "Pick plant photos for your listings.",
         "NSPhotoLibraryAddUsageDescription": "Save stamped photos so you can attach them to posts."
-      }
+      },
+      "buildNumber": "5"
     },
     "android": {
       "adaptiveIcon": {
