@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { wallToMs } from '../src/core/marketTime';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ const profile: Profile = {
 };
 const HOUR = 3_600_000;
 const window = windowMs(profile);
-const T = new Date(2026, 9, 23, 19, 0).getTime(); // closed at 7:00 PM on the night of the purge
+const T = wallToMs({ day: '2026-10-23', time: '19:00' }, 'America/New_York'); // closed at 7:00 PM on the night of the purge
 
 const open: Sale = {
   id: 'purge', formatId: 'generic', kind: 'sale', opens: { day: '2026-10-23', time: '13:00' }, closes: null,
@@ -34,7 +35,7 @@ const records: SaleRecord[] = r0.lots
   }));
 
 describe('the claim order the record keeps', () => {
-  it('names the whole line on every lot, ties first where there is one', () => {
+  it('names the whole line on every lot, in the order the claims arrived', () => {
     expect(sale.claimOrder![2]).toEqual(['Ava Stone', 'Bea Lowry', 'Cal Moss', 'Dee Park']);
     expect(sale.claimOrder![11]).toEqual(['Ivy Cole', 'Jo Banks', 'Gus Reed', 'Pam Hale', 'Dee Park', 'Sol Pike']);
     expect(sale.claimOrder![1]).toBeUndefined();

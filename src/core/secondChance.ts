@@ -5,7 +5,8 @@
  * passes or doesn't answer inside the window, the lot goes back to open with the leftovers.
  */
 import { buyerKey, firstName } from './buyers';
-import { joinLines, formatPrice, formatSaleTime, toDay } from './text';
+import { marketLabelOf, marketZoneOf, msToWall, yourTimeOf } from './marketTime';
+import { joinLines, formatPrice, formatSaleTime } from './text';
 import type { Profile, Sale, SaleRecord } from './types';
 
 export interface SecondChance {
@@ -48,8 +49,8 @@ export interface ChanceCard {
   /** The winner who hasn't paid. */
   buyer: string;
   runnerUp: string | null;
-  /** overdue: still marked waiting past the window. never: marked never paid. offered: out to the runner up. */
-  kind: 'overdue' | 'never' | 'offered';
+  /** overdue: still marked waiting past the window. never: marked never paid. offered: out to the runner up. nocontact: no checkout form by the contact deadline. */
+  kind: 'overdue' | 'never' | 'offered' | 'nocontact';
   offer?: SecondChance;
   /** When the payment window, or the runner up's window, runs out. */
   dueMs: number;
@@ -128,11 +129,15 @@ export function applySettle(
   };
 }
 
-/** The deadline as the seller's phone reads it, in the seller's own zone label. */
-export function formatDeadline(ms: number, timeZone: string): string {
-  const d = new Date(ms);
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  return formatSaleTime({ day: toDay(d), time }, timeZone);
+/** The deadline on the market's clock, labeled with the market's zone. This is the text buyers get. */
+export function formatDeadline(ms: number, profile: Pick<Profile, 'timeZone'> & { marketZone?: string }): string {
+  return formatSaleTime(msToWall(ms, marketZoneOf(profile)), marketLabelOf(profile));
+}
+
+/** The same deadline for the seller's own screen: the market's time, and the phone's clock beside it when they differ. */
+export function formatDeadlineForSeller(ms: number, profile: Pick<Profile, 'timeZone'> & { marketZone?: string }): string {
+  const mine = yourTimeOf(ms, marketZoneOf(profile));
+  return mine ? `${formatDeadline(ms, profile)} (${mine})` : formatDeadline(ms, profile);
 }
 
 /** The message the seller copies or sends to the runner up. */
@@ -140,7 +145,7 @@ export function offerMessage(card: Pick<ChanceCard, 'lot' | 'name' | 'price'>, t
   const price = card.price !== null ? ` at ${formatPrice(card.price)}` : '';
   return joinLines([
     `Hi ${firstName(to)}! Lot ${card.lot}, ${card.name}, came back open and you were next in line. It’s yours${price} if you still want it.`,
-    `Just let me know by ${formatDeadline(answerByMs, profile.timeZone)} and I’ll hold it for you.`,
+    `Just let me know by ${formatDeadline(answerByMs, profile)} and I’ll hold it for you.`,
     '',
     profile.shipping.trim() ? `Shipping: ${profile.shipping.trim()}` : null,
     profile.payment.trim() ? `Payment: ${profile.payment.trim()}` : null,
