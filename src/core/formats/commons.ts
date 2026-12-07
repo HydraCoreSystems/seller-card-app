@@ -3,7 +3,6 @@ import { MARKET_LISTING, originLine, SHOWCASE } from '../brand';
 import { formatPrice, formatSaleTime, joinLines } from '../text';
 import type { FormatId, Lot, Profile, Sale, SaleKind } from '../types';
 import { locationLine, lotName, noteLines, shippingLine } from './parts';
-import { isPhil } from '../variant';
 import type { CardFormat } from './types';
 
 // The room's name appears only inside this format, never on generic output.
@@ -64,10 +63,7 @@ function plantLines(kind: SaleKind, lot: Lot, closes: string | null) {
 
 export const commons: CardFormat = {
   id: 'commons',
-  // The Phil build carries the corrected label. The production build names the room in full, as it was renamed on November 1, 2026.
-  get name() {
-    return isPhil() ? 'Commons sales card' : COMMONS_NAME;
-  },
+  name: COMMONS_NAME,
   blurb: 'The Commons sales card, filled in.',
 
   // Layer one: everything on the card that's the same for every lot, posted once.

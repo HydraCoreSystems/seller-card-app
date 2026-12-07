@@ -10,12 +10,10 @@ import { plantsOnList, type SheetLot } from '../core/saleSheet';
 import { applyFulfillment, applyPayment, plantIdsFor } from '../core/mutations';
 import { DEFAULT_PAY_WINDOW, applyOffer, applySettle, windowMs } from '../core/secondChance';
 import type { CheckoutResponse, Fulfillment, Lot, Plant, Profile, Sale, SaleRecord, SaleTemplate } from '../core/types';
-import { resolveProfile, venuesOf, withVenues } from '../core/venues';
 import { readGuide, type GuideState } from '../core/guide';
 import { moveTo, readResume, type LotDraft, type Resume } from '../core/resume';
 import { readSettings, type Settings } from '../core/settings';
 import { setStampStyle } from './stampSettings';
-import { isPhil } from '../core/variant';
 import { cachedPro, startIap } from './iap';
 import { loadJson, saveJson } from './storage';
 
@@ -48,7 +46,7 @@ interface Data {
   settings: Settings;
   /** The sale the seller has open and the screen they were on. Stays on the phone and is not part of a backup. */
   resume: Resume | null;
-  /** True when the checkout chain is on: always in the Phil build, and in the store product while a Pro subscription is active. Never saved here; the store is asked. */
+  /** True while an active Pro subscription from the App Store is in force. Never saved here; the store is asked. */
   pro: boolean;
 }
 
@@ -136,10 +134,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Before the grower number had its own field, a Commons seller's seller number stood in for it.
       const growerNumber = saved.growerNumber ?? (saved.defaultFormat === 'commons' ? saved.sellerNumber : '');
       const merged = { ...EMPTY_PROFILE, ...saved, growerNumber };
-      // Before rooms existed, the profile's own lines stood for the one room. Make that room.
-      // The closed test build has no rooms, so its saved profile is left exactly as it was.
-      if (!isPhil()) return merged;
-      return merged.venues?.length ? merged : withVenues(merged, venuesOf(merged), merged.defaultVenueId ?? 'venue-1');
+      return merged;
     })(),
     plants: loadJson<Plant[]>(KEYS.plants, []),
     sales: loadJson<Sale[]>(KEYS.sales, []),
@@ -153,9 +148,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }),
     settings: readSettings(loadJson<unknown>(KEYS.settings, null)),
     resume: readResume(loadJson<unknown>(KEYS.resume, null)),
-    // The Phil build has Pro unlocked, with no gate and no switch. The store product starts from the last
-    // paid answer it saw, so Pro stays on with no signal, and the store corrects it in a moment.
-    pro: isPhil() || cachedPro(),
+    // Pro starts from the last paid answer the App Store gave, so it stays on with no signal, and the store corrects it in a moment.
+    pro: cachedPro(),
   }));
   const last = useRef(data);
   // The seller's own data, set aside while the sample is open.
@@ -185,9 +179,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [update],
   );
 
-  // In the store product, Pro follows the Apple subscription. The Phil build never opens the store.
+  // Pro follows the Apple subscription and nothing else.
   useEffect(() => {
-    if (isPhil()) return;
     return startIap((on) => setData((d) => (d.pro === on ? d : { ...d, pro: on })));
   }, []);
 
@@ -273,7 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             closedMs: Date.now(),
             leftovers: unclaimed,
             claimOrder,
-            shippingCharge: flatShipping(d.profile ? resolveProfile(d.profile, sale).shipping : ''),
+            shippingCharge: flatShipping(d.profile ? d.profile.shipping : ''),
           };
           return {
             records: [...winners.map((w) => ({ ...w, saleId: sale.id, date, id: newId() })), ...d.records],

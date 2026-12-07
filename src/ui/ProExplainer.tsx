@@ -6,8 +6,8 @@ import { Button, colors } from './kit';
 
 /**
  * What a free seller sees where the checkout chain would be: the chain explained in plain words,
- * with nothing in it that looks broken or half working, and a way to the paywall. The Phil build
- * has Pro always on, so it never shows this.
+ * with nothing in it that looks broken or half working, and a way to the paywall. A seller with
+ * Pro never sees this.
  */
 export function ProExplainer({ compact = false }: { compact?: boolean }) {
   const store = useStore();

@@ -114,9 +114,8 @@ describe('the computer version words and sign in', () => {
     expect(webClient(undefined)).toBe('289863330767-7qu9f3pa40mjhdti8mc2tpubn3vgd99e.apps.googleusercontent.com');
     expect(webClient('1-abc.apps.googleusercontent.com')).toBe('1-abc.apps.googleusercontent.com');
     expect(webClient('nonsense')).toBe(webClient(undefined));
-    expect(iosClientFor(false)).toMatch(/^289863330767-73jn/);
-    expect(iosClientFor(true)).toMatch(/^289863330767-9dqb/);
-    expect(iosClientFor(true, '1-x.apps.googleusercontent.com')).toBe('1-x.apps.googleusercontent.com');
+    expect(iosClientFor()).toMatch(/^289863330767-73jn/);
+    expect(iosClientFor('1-x.apps.googleusercontent.com')).toBe('1-x.apps.googleusercontent.com');
   });
 
   it('opens a sample from made up data that already has a paid buyer with a form', async () => {

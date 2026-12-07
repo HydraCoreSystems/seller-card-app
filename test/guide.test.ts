@@ -15,8 +15,6 @@ const ctx = { hasProfile: false, hasSales: false };
 const profile = (extra: Partial<Profile> = {}): Profile => ({
   sellerName: 'Rowan', sellerNumber: '', shipping: '', shippingDays: [], payment: '', timeZone: '', claimRules: '', defaultFormat: 'generic', ...extra,
 });
-let n = 0;
-const mint = () => `id-${++n}`;
 
 describe('walk steps and the Pro gate', () => {
   it('has the checkout form step only where the checkout chain is', () => {
@@ -95,35 +93,23 @@ describe('walk state: persistence, skip and resume', () => {
 });
 
 describe('what the walk writes', () => {
-  it('without rooms writes the profile itself, with the Commons number in its own field', () => {
+  it('writes the profile itself, with the Commons number in its own field', () => {
     const v = { ...BLANK_VALUES, sellerName: ' Rowan ', formatId: 'commons' as const, number: '001', zip: '46802', city: 'Fort Wayne', state: 'in', shipping: 'USPS', payment: 'Venmo' };
-    const { profile: p } = applyWalk(profile({ sellerName: '' }), v, { rooms: false, newId: mint, timeZone: 'Eastern' });
+    const p = applyWalk(profile({ sellerName: '' }), v, { timeZone: 'Eastern' });
     expect(p).toMatchObject({ sellerName: 'Rowan', defaultFormat: 'commons', growerNumber: '001', state: 'IN', timeZone: 'Eastern', shipping: 'USPS' });
-    expect(p.venues).toBeUndefined();
   });
 
-  it('with rooms makes the room once and keeps writing to it', () => {
-    const v = { ...BLANK_VALUES, roomName: 'US Hoya Market', sellerName: 'Rowan', shipping: 'USPS', payment: 'Venmo' };
-    const a = applyWalk(profile({ sellerName: '' }), v, { rooms: true, newId: mint });
-    expect(a.profile.venues).toHaveLength(1);
-    const b = applyWalk(a.profile, { ...v, shipping: 'Priority' }, { rooms: true, venueId: a.venueId, newId: mint });
-    expect(b.profile.venues).toHaveLength(1);
-    expect(b.profile.venues![0]).toMatchObject({ name: 'US Hoya Market', shipping: 'Priority' });
-    expect(b.profile.shipping).toBe('Priority');
+  it('keeps writing to the same profile, and keeps the zone the seller already has', () => {
+    const v = { ...BLANK_VALUES, sellerName: 'Rowan', shipping: 'USPS', payment: 'Venmo' };
+    const a = applyWalk(profile({ sellerName: '' }), v, { timeZone: 'Eastern' });
+    const b = applyWalk(a, { ...v, shipping: 'Priority' }, { timeZone: 'Pacific' });
+    expect(b).toMatchObject({ shipping: 'Priority', timeZone: 'Eastern', sellerName: 'Rowan' });
   });
 
-  it('a second room starts with the seller name and blank room lines', () => {
-    const first = applyWalk(profile({ sellerName: '' }), { ...BLANK_VALUES, roomName: 'The Commons', formatId: 'commons', sellerName: 'Rowan', shipping: 'USPS', payment: 'Venmo', number: '001' }, { rooms: true, newId: mint });
-    const start = walkValues(first.profile, true, '__new__');
-    expect(start).toMatchObject({ sellerName: 'Rowan', roomName: '', shipping: '', payment: '', number: '' });
-    const second = applyWalk(first.profile, { ...start, roomName: 'US Hoya Market' }, { rooms: true, venueId: null, newId: mint });
-    expect(second.profile.venues).toHaveLength(2);
-    expect(second.profile.venues![0].shipping).toBe('USPS');
-  });
-
-  it('replay fills each field from the room being replayed', () => {
-    const made = applyWalk(profile({ sellerName: '' }), { ...BLANK_VALUES, roomName: 'The Commons', sellerName: 'Rowan', shipping: 'USPS', payment: 'Venmo', zip: '46802' }, { rooms: true, newId: mint });
-    expect(walkValues(made.profile, true, made.venueId)).toMatchObject({ roomName: 'The Commons', sellerName: 'Rowan', shipping: 'USPS', zip: '46802' });
+  it('replay fills each field from the profile', () => {
+    const made = applyWalk(profile({ sellerName: '' }), { ...BLANK_VALUES, sellerName: 'Rowan', shipping: 'USPS', payment: 'Venmo', zip: '46802' }, {});
+    expect(walkValues(made)).toMatchObject({ sellerName: 'Rowan', shipping: 'USPS', zip: '46802' });
+    expect(walkValues(null)).toEqual(BLANK_VALUES);
   });
 
   it('never puts a seller name into the profile without one being typed, and reads device zones', () => {
@@ -133,8 +119,8 @@ describe('what the walk writes', () => {
   });
 
   it('builds a card preview from what was typed', () => {
-    const made = applyWalk(profile({ sellerName: '' }), { ...BLANK_VALUES, roomName: 'US Hoya Market', sellerName: 'Rowan', shipping: 'USPS Priority, $10 flat', payment: 'Venmo @rowan', city: 'Fort Wayne', state: 'IN', zip: '46802' }, { rooms: false, newId: mint, timeZone: 'Eastern' });
-    const text = announcementFor(made.profile, previewSale(made.profile, null, 'generic', new Date(2026, 10, 3)), false);
+    const made = applyWalk(profile({ sellerName: '' }), { ...BLANK_VALUES, sellerName: 'Rowan', shipping: 'USPS Priority, $10 flat', payment: 'Venmo @rowan', city: 'Fort Wayne', state: 'IN', zip: '46802' }, { timeZone: 'Eastern' });
+    const text = announcementFor(made, previewSale(made, 'generic', new Date(2026, 10, 3)), false);
     expect(text).toContain('Rowan');
     expect(text).toContain('USPS Priority, $10 flat');
     expect(text).toContain('Venmo @rowan');
@@ -219,19 +205,9 @@ describe('help entry and house copy', () => {
   });
 });
 
-describe('the Pro step follows the build, as the checkout chain does', () => {
-  it('the Phil build always has the checkout form step, and the store product has it only with Pro', async () => {
-    const { isPhil } = await import('../src/core/variant');
-    const keep = process.env.EXPO_PUBLIC_APP_VARIANT;
-    try {
-      process.env.EXPO_PUBLIC_APP_VARIANT = 'phil';
-      expect(walkSteps({ pro: isPhil() })).toContain('form');
-      delete process.env.EXPO_PUBLIC_APP_VARIANT;
-      expect(walkSteps({ pro: isPhil() })).not.toContain('form');
-      expect(walkSteps({ pro: isPhil() || true })).toContain('form');
-    } finally {
-      if (keep === undefined) delete process.env.EXPO_PUBLIC_APP_VARIANT;
-      else process.env.EXPO_PUBLIC_APP_VARIANT = keep;
-    }
+describe('the Pro step follows the subscription, as the checkout chain does', () => {
+  it('has the checkout form step only with Pro', () => {
+    expect(walkSteps({ pro: true })).toContain('form');
+    expect(walkSteps({ pro: false })).not.toContain('form');
   });
 });

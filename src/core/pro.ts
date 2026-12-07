@@ -23,6 +23,3 @@ export const PRO_POINTS = [
 
 export const PRO_PRIVACY =
   'No account with us, no server of ours, and no buyer data on our side. Your form, your sheet and your files stay on your phone and in your own Google account.';
-
-/** Said wherever Pro is switched on in this test build, so nobody thinks money changed hands. */
-export const PRO_TEST_NOTE = 'This is a test build. There is no payment yet, so this switch just turns the checkout chain on for you to try.';

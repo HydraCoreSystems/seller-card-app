@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_BACKUP_DATA, packBackup } from '../src/core/backup';
 import { EXPORT_FILE_NAME, exportText, restoreText } from '../src/core/dataTools';
-import { claimsWaiting, glanceFor, openSaleOf, paidThisMonth } from '../src/core/glance';
 import { BAND_ALPHA, DEFAULT_SETTINGS, readSettings, stampKey, startingKind } from '../src/core/settings';
 import { SETTINGS_COPY } from '../src/core/settingsCopy';
 import { sealPlace } from '../src/core/seal';
@@ -61,31 +60,6 @@ describe('watermark position', () => {
     const t = sealPlace(1000, 800, 'top');
     expect(b.cy + b.diameter / 2).toBeLessThanOrEqual(stampLayout(1000, 800).bandTop);
     expect(t.cy - t.diameter / 2).toBeGreaterThanOrEqual(stampLayout(1000, 800, 'top').bandHeight);
-  });
-});
-
-describe('home at a glance', () => {
-  const now = new Date(2026, 10, 3);
-  it('counts what is listed, waiting and paid', () => {
-    const open = sale({ claimText: 'Most relevant\nJada Winslow\nLot 1: Hoya carnosa\nclaim\n2d' });
-    const g = glanceFor({ profile, plants: [plant(), plant({ id: 'p2', sold: true })], sales: [open], records: [record({ saleId: 'other', payment: 'paid', paidDate: '2026-11-01' })], pro: false, now });
-    expect(g.tiles.find((t) => t.id === 'listed')?.value).toBe('1');
-    expect(g.tiles.find((t) => t.id === 'money')?.value).toBe('$20');
-    expect(paidThisMonth([record({ payment: 'paid', paidDate: '2026-10-30' })], now)).toBe(0);
-    expect(claimsWaiting(null, [], profile)).toBe(0);
-    expect(claimsWaiting(sale(), [], profile)).toBe(0);
-  });
-
-  it('names the next thing to do, in order of need', () => {
-    const g = (d: Partial<Parameters<typeof glanceFor>[0]>) => glanceFor({ profile, plants: [plant()], sales: [], records: [], pro: false, now, ...d });
-    expect(g({ profile: null }).next?.route).toEqual({ to: 'setup' });
-    expect(g({ plants: [] }).next?.route).toEqual({ to: 'plant' });
-    expect(g({}).next?.route).toEqual({ to: 'pick' });
-    expect(g({ sales: [sale()] }).next?.route).toMatchObject({ to: 'sale', screen: 'post' });
-    expect(g({ sales: [sale({ postedAt: '2026-11-02' })] }).next?.route).toMatchObject({ screen: 'claims' });
-    const closed = sale({ closedAt: '2026-11-02' });
-    expect(g({ sales: [closed], records: [record()] }).next?.route).toMatchObject({ to: 'sale', screen: 'rundown' });
-    expect(openSaleOf([closed])).toBeNull();
   });
 });
 

@@ -1,8 +1,8 @@
 /**
  * Apple in app purchase, through expo-iap. This is the only file that touches it.
  *
- * It loads the library only when a purchase is needed, on an iPhone or iPad, in the store product.
- * The Phil build, Android and the web never load it, so nothing here can break them. If the store
+ * It loads the library only when a purchase is needed, on an iPhone or iPad.
+ * Android and the web never load it, so nothing here can break them. If the store
  * cannot be reached, Pro simply stays as it was and the paywall says so.
  */
 import { AppState, Platform } from 'react-native';
@@ -16,7 +16,6 @@ import {
   type Entitlement,
   type PlanProduct,
 } from '../core/entitlement';
-import { isPhil } from '../core/variant';
 import { loadJson, saveJson } from './storage';
 
 type Iap = typeof import('expo-iap');
@@ -27,9 +26,9 @@ const iap = (): Iap => (loaded ??= require('expo-iap') as Iap);
 const CACHE_KEY = 'entitlement.v1';
 
 /** True when this build can sell Pro on this device. */
-export const iapAvailable = (): boolean => canSell(Platform.OS, isPhil());
+export const iapAvailable = (): boolean => canSell(Platform.OS);
 
-/** What was last confirmed paid, so Pro stays on with no signal. Only ever read in the store product. */
+/** What was last confirmed paid, so Pro stays on with no signal. */
 export function cachedPro(now = Date.now()): boolean {
   if (!iapAvailable()) return false;
   return isEntitled(loadJson<Entitlement | null>(CACHE_KEY, null), now);

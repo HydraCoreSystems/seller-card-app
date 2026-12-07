@@ -4,7 +4,7 @@ import { appName } from '../core/brand';
 import { TITLE_FADE_MS, titleLiftAt } from '../core/title';
 import { onAppReady, readyAfter, sinceLaunch } from '../lib/appReady';
 import { Backdrop } from './botanical';
-import { ACCENT, DISPLAY_FONT, PHIL_COLORS } from './theme';
+import { ACCENT, TITLE_BG } from './theme';
 
 // True once the title has run in this launch. A cold open starts a fresh process, so it shows again then.
 let shownThisLaunch = false;
@@ -53,11 +53,11 @@ export function TitleScreen() {
   }, [gone, leave]);
 
   if (gone) return null;
-  const serif = DISPLAY_FONT_OR_SYSTEM();
+  const serif = Platform.select({ ios: 'Georgia', default: 'serif' });
   return (
     <Animated.View
       accessibilityViewIsModal
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: PHIL_COLORS.bg, opacity: leave, alignItems: 'center', justifyContent: 'center', zIndex: 100 }}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: TITLE_BG, opacity: leave, alignItems: 'center', justifyContent: 'center', zIndex: 100 }}
     >
       <Backdrop lush />
       <View pointerEvents="none" style={{ position: 'absolute', top: 18, left: 18, right: 18, bottom: 18, borderWidth: 1, borderColor: ACCENT.gold, borderRadius: 6, opacity: 0.7 }} />
@@ -69,9 +69,4 @@ export function TitleScreen() {
       <Animated.View style={{ marginTop: 18, width: 84, height: 2, borderRadius: 1, backgroundColor: ACCENT.gold, opacity: rule, transform: [{ scaleX: rule }] }} />
     </Animated.View>
   );
-}
-
-/** Fraunces where it is loaded (the Phil build), otherwise the system serif so the closed test build loads nothing new. */
-function DISPLAY_FONT_OR_SYSTEM(): string {
-  return process.env.EXPO_PUBLIC_APP_VARIANT === 'phil' ? DISPLAY_FONT : Platform.select({ ios: 'Georgia', default: 'serif' });
 }

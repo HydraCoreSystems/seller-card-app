@@ -2,13 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { getFormat } from '../src/core/formats';
 import { numberLots } from '../src/core/sale';
 import { DASH_PATTERN } from '../src/core/text';
-import type { Plant, Profile, Venue } from '../src/core/types';
-import { emptyVenue, locationText, profileForVenue, withVenues } from '../src/core/venues';
+import type { Plant, Profile } from '../src/core/types';
+import { locationText } from '../src/core/venues';
 import { fillFromZip, lookupZip, zipDigits, type Place } from '../src/core/zip';
 import { ZIP_DATA, ZIP_DATA_COUNT } from '../src/core/zipData';
-
-// The location line is a Phil test version feature, so these run in that build.
-process.env.EXPO_PUBLIC_APP_VARIANT = 'phil';
 
 const fort: Place = { city: 'Fort Wayne', state: 'IN' };
 const blank = { zip: '', city: '', state: '' };
@@ -146,36 +143,31 @@ describe('the card printing the filled values', () => {
   const base: Profile = {
     sellerName: 'Gathering Moss', sellerNumber: '', shipping: '', shippingDays: [], payment: '', timeZone: 'Eastern', claimRules: '', defaultFormat: 'generic',
   };
-  const cardFor = (room: Venue) => {
-    const profile = profileForVenue(withVenues(base, [room], room.id), room);
+  const cardFor = (place: Partial<Profile>) => {
+    const profile: Profile = { ...base, ...place };
     const lot = numberLots([plant(1)])[0];
-    return getFormat(room.formatId).single({ profile, sale: { kind: 'sale' }, lot, claimRules: 'x' });
+    return getFormat('generic').single({ profile, sale: { kind: 'sale' }, lot, claimRules: 'x' });
   };
 
   it('prints the city, state and ZIP the ZIP filled in', () => {
     const f = form();
     f.typeZip('46804');
-    const room: Venue = { ...emptyVenue('v1', 'Hoya Swap Market', 'generic'), ...f.fields };
-    expect(cardFor(room)).toContain('Location: Fort Wayne, IN 46804');
+    expect(cardFor(f.fields)).toContain('Location: Fort Wayne, IN 46804');
   });
 
   it('prints the seller’s own city over the fill', () => {
     const f = form();
     f.typeZip('46804');
     f.typeCity('Ft. Wayne');
-    const room: Venue = { ...emptyVenue('v1', 'Hoya Swap Market', 'generic'), ...f.fields };
-    expect(cardFor(room)).toContain('Location: Ft. Wayne, IN 46804');
+    expect(cardFor(f.fields)).toContain('Location: Ft. Wayne, IN 46804');
   });
 
-  it('prints a room saved before states existed exactly as before', () => {
-    const room: Venue = { ...emptyVenue('v1', 'Hoya Swap Market', 'generic'), city: 'Fort Wayne', zip: '46802' };
-    delete (room as { state?: string }).state;
-    expect(cardFor(room)).toContain('Location: Fort Wayne 46802');
+  it('prints a profile saved before states existed exactly as before', () => {
+    expect(cardFor({ city: 'Fort Wayne', zip: '46802' })).toContain('Location: Fort Wayne 46802');
   });
 
   it('leaves the line off with no city and no ZIP, even if a state is left behind', () => {
-    const room: Venue = { ...emptyVenue('v1', 'Hoya Swap Market', 'generic'), state: 'IN' };
-    expect(cardFor(room)).not.toContain('Location');
+    expect(cardFor({ state: 'IN' })).not.toContain('Location');
   });
 
   it('words the location line for each combination', () => {

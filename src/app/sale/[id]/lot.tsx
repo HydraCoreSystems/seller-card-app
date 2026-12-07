@@ -6,10 +6,7 @@ import { draftFor } from '../../../core/resume';
 import { appendLot, nextLotNumber } from '../../../core/sale';
 import { toDay } from '../../../core/text';
 import { newId, useSale, useStore } from '../../../lib/store';
-import { isPhil } from '../../../core/variant';
-import { resolveProfile } from '../../../core/venues';
-import { Button, H, Note, Screen } from '../../../ui/kit';
-import { StampedPhotos } from '../../../ui/StampedPhoto';
+import { Button, Note, Screen } from '../../../ui/kit';
 import { PlantFields, draftPrice, priceText, type PlantDraft } from '../../../ui/PlantFields';
 
 /** Adds a lot during the sale, or changes one. Photo, name, price, a few words. */
@@ -85,13 +82,6 @@ export default function LotScreen() {
           priceLabel={sale.kind === 'auction' ? 'Opening bid' : 'Price'}
           memory={memory ? priceMemoryLine(memory) : null}
         />
-        {isPhil() && draft.photoUris.length && store.profile ? (
-          <>
-            <H>{draft.photoUris.length === 1 ? 'Your stamped photo' : 'Your stamped photos'}</H>
-            <Note>Save {draft.photoUris.length === 1 ? 'it' : 'them'} to your phone right here, stamped for this showcase’s room.</Note>
-            <StampedPhotos uris={draft.photoUris} profile={resolveProfile(store.profile, sale)} />
-          </>
-        ) : null}
       </Screen>
     </>
   );

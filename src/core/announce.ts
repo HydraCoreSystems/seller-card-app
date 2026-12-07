@@ -6,19 +6,17 @@
 import { contactLine } from './checkout';
 import { getFormat } from './formats';
 import type { Profile, Sale } from './types';
-import { resolveProfile } from './venues';
 
 export function announcementFor(profile: Profile, sale: Sale, pro: boolean): string {
-  const room = resolveProfile(profile, sale);
   return getFormat(sale.formatId).announcement({
-    profile: room,
+    profile,
     sale,
     note: sale.note,
-    contactLine: pro ? contactLine(sale, room) : null,
+    contactLine: pro ? contactLine(sale, profile) : null,
   });
 }
 
-/** The lean listing for one lot, from the sale's room. */
+/** The lean listing for one lot. */
 export function listingFor(profile: Profile, sale: Sale, lot: Sale['lots'][number]): string {
-  return getFormat(sale.formatId).listing({ profile: resolveProfile(profile, sale), sale, lot });
+  return getFormat(sale.formatId).listing({ profile, sale, lot });
 }

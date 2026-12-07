@@ -23,7 +23,7 @@ export function getStamped(photoUri: string, profile: Profile, day = marketToday
   const marker = markerFor(profile);
   const auto = stampFor(profile, day);
   const text = { ...auto, main: style.text.trim() || auto.main };
-  const key = [photoUri, text.main, marker ? `${marker.style}:${marker.number}:${marker.venueName}` : '', day, stampKey(style)].join('|');
+  const key = [photoUri, text.main, marker ? `commons:${marker.number}` : '', day, stampKey(style)].join('|');
   let p = cache.get(key);
   if (!p) {
     p = stampPhoto({ photoUri, text, marker, style });
@@ -37,7 +37,7 @@ export function useStamped(photoUri: string | null, profile: Profile | null) {
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const style = useStore().settings.stamp;
-  const stampId = profile ? `${stampFor(profile, 'x').main}|${markerFor(profile)?.number ?? ''}|${markerFor(profile)?.venueName ?? ''}|${stampKey(style)}` : '';
+  const stampId = profile ? `${stampFor(profile, 'x').main}|${markerFor(profile)?.number ?? ''}|${stampKey(style)}` : '';
   useEffect(() => {
     let live = true;
     setUri(null);

@@ -30,11 +30,6 @@ export interface Profile {
   growerNumber?: string;
   /** Commons format only: the business name the desk vetted, like "also DBA Gathering Moss". */
   growerBusiness?: string;
-  /** The rooms the seller sells in. The fields above mirror the default room, so older code keeps working. */
-  venues?: Venue[];
-  defaultVenueId?: string;
-  /** Set on a profile resolved for one room (see core/venues.ts): which room, its name, and its own lines. */
-  venueId?: string;
   venueName?: string;
   city?: string;
   /** Two letter state, filled from the ZIP and editable. */
@@ -42,38 +37,10 @@ export interface Profile {
   zip?: string;
   /** Hours a buyer has to get in touch once the sale ends. */
   contactHours?: number;
-  /** The seller's own checkout form link for this room. */
+  /** The seller's own checkout form link. */
   formLink?: string;
   /** Default box weight in ounces for label export. */
   weightOz?: number | null;
-}
-
-/** One room the seller sells in. Cards, stamps, the deadline line and the form link all draw from it. */
-export interface Venue {
-  id: string;
-  /** Editable text, whatever the room is called today. */
-  name: string;
-  /** Which card wording this room gets. */
-  formatId: FormatId;
-  /** The grower or seller number the room issues. Optional, may be empty. */
-  number: string;
-  /** Commons wording only: the vetted business name. */
-  business: string;
-  shipping: string;
-  shippingDays: number[];
-  payment: string;
-  /** The seller's standing claim rules for this room. */
-  claimRules: string;
-  city: string;
-  /** Two letter state. Rooms saved before this field existed have none. */
-  state?: string;
-  zip: string;
-  /** Hours a buyer has to get in touch once the sale ends. */
-  contactHours: number;
-  /** The seller's own checkout form link, pasted once. */
-  formLink: string;
-  /** Default box weight in ounces for label export, or null. */
-  weightOz: number | null;
 }
 
 /** A saved set of sale settings for sellers with a standing way of opening a sale. */
@@ -127,8 +94,6 @@ export interface Sale {
   /** Set price sales only: when the sale ends, so the buyer contact deadline can be a real clock time. */
   endsAt?: SaleTime | null;
   claimRules: string;
-  /** Which room this sale runs in. Older sales have none and use the default room. */
-  venueId?: string;
   /** What the checkout form calls this sale. Blank means the app names it from the room and the day. */
   name?: string;
   /** Written per sale before copying. Blank by default. */

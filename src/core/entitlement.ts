@@ -83,8 +83,8 @@ export function orderPlans<T extends { id: string }>(products: T[]): T[] {
 }
 
 /** Whether this build can sell Pro at all: the store product on an iPhone or iPad. */
-export function canSell(platform: string, phil: boolean): boolean {
-  return !phil && platform === 'ios';
+export function canSell(platform: string): boolean {
+  return platform === 'ios';
 }
 
 export const PAYWALL_TITLE = 'Skrybix Pro';

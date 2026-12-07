@@ -6,7 +6,7 @@ on:
       build_number:
         description: "Build number (CFBundleVersion); must match ios.buildNumber in app.json"
         required: true
-        default: "5"
+        default: "6"
         type: string
       upload:
         description: "Upload to App Store Connect once the symbol gate passes (off = build and gate only)"
@@ -331,6 +331,37 @@ jobs:
             cat "$RUNNER_TEMP/report/symbol-check.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the IPA facts
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/report" "$RUNNER_TEMP/ipa"
+          VERSION="$(node -p "require('./app.json').expo.version")"
+          NAME="Skrybix-${VERSION}-build-${BUILD_NUMBER}.ipa"
+          cp "$IPA_PATH" "$RUNNER_TEMP/ipa/$NAME"
+          SIZE="$(stat -f %z "$RUNNER_TEMP/ipa/$NAME")"
+          SHA="$(shasum -a 256 "$RUNNER_TEMP/ipa/$NAME" | awk '{print $1}')"
+          {
+            echo "file $NAME"
+            echo "size_bytes $SIZE"
+            echo "sha256 $SHA"
+          } | tee "$RUNNER_TEMP/report/ipa-facts.txt"
+          {
+            echo '### Finished IPA'
+            echo '```'
+            cat "$RUNNER_TEMP/report/ipa-facts.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the finished IPA (not uploaded to App Store Connect)
+        uses: actions/upload-artifact@v4
+        with:
+          name: skrybix-ipa-build-${{ inputs.build_number }}
+          path: ${{ runner.temp }}/ipa/*.ipa
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Save Skrybix build report
         if: always()

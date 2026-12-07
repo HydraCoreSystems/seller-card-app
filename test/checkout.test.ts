@@ -10,21 +10,17 @@ import { buildTaggedLink } from '../src/lib/formPage';
 import { buildRundown, type RundownBuyer } from '../src/core/rundown';
 import { sampleData, sampleThread, SAMPLE_SALE_ID } from '../src/core/demo';
 import { readClaims } from '../src/core/claimReport';
-import { PRO_POINTS, PRO_PRIVACY, PRO_TEST_NOTE, PRO_TITLE } from '../src/core/pro';
+import { PRO_POINTS, PRO_PRIVACY, PRO_TITLE } from '../src/core/pro';
 import { DASH_PATTERN } from '../src/core/text';
 import type { CheckoutResponse, Profile, Sale } from '../src/core/types';
-import { emptyVenue, withVenues } from '../src/core/venues';
 
-// These cover what the Phil test version adds, so they run in that build.
-process.env.EXPO_PUBLIC_APP_VARIANT = 'phil';
-
-const room = { ...emptyVenue('v1', 'Hoya Swap Market'), shipping: 'USPS Priority, $10 flat', payment: 'PayPal Goods and Services, Venmo', contactHours: 24, weightOz: 12 };
-const base: Profile = { sellerName: 'Rowan Ellery', sellerNumber: '', shipping: '', shippingDays: [], payment: '', timeZone: 'Eastern', claimRules: '', defaultFormat: 'generic' };
-const profile = withVenues(base, [room], 'v1');
-const room1 = () => ({ ...profile, venueId: 'v1', venueName: 'Hoya Swap Market', contactHours: 24, weightOz: 12 as number | null });
+const profile: Profile = {
+  sellerName: 'Rowan Ellery', sellerNumber: '', shipping: 'USPS Priority, $10 flat', shippingDays: [], payment: 'PayPal Goods and Services, Venmo', timeZone: 'Eastern', claimRules: '', defaultFormat: 'generic',
+};
+const room1 = () => ({ ...profile, venueName: 'Hoya Swap Market', contactHours: 24, weightOz: 12 as number | null });
 
 const sale = (extra: Partial<Sale> = {}): Sale => ({
-  id: 's1', formatId: 'generic', venueId: 'v1', kind: 'sale', opens: { day: '2026-11-01', time: '19:00' }, closes: null, endsAt: { day: '2026-11-01', time: '21:00' },
+  id: 's1', formatId: 'generic', kind: 'sale', opens: { day: '2026-11-01', time: '19:00' }, closes: null, endsAt: { day: '2026-11-01', time: '21:00' },
   closeCall: '', claimRules: '', crossListing: '', lots: [], createdAt: '2026-11-01', ...extra,
 });
 
@@ -74,7 +70,7 @@ describe('the buyer contact deadline line', () => {
   });
 
   it('keeps the form link out of the announcement', () => {
-    const linked = withVenues(base, [{ ...room, formLink: `https://docs.google.com/forms/d/e/ABC/viewform?usp=pp_url&entry.1=${FORM_TOKEN}` }], 'v1');
+    const linked = { ...profile, formLink: `https://docs.google.com/forms/d/e/ABC/viewform?usp=pp_url&entry.1=${FORM_TOKEN}` };
     const text = announcementFor(linked, sale(), true);
     expect(text).not.toMatch(/docs\.google\.com|forms|SKRYBSALE|SPRIGSALE/);
   });
@@ -427,7 +423,7 @@ describe('the checkout form', () => {
     for (const token of [FORM_TOKEN, LEGACY_FORM_TOKEN]) {
       const url = `https://docs.google.com/forms/d/e/ABC/viewform?usp=pp_url&entry.1=${token}`;
       const linked = { ...room1(), formLink: url };
-      for (const text of [closeoutComment(sale(), linked), announcementFor(withVenues(base, [{ ...room, formLink: url }], 'v1'), sale(), true)]) {
+      for (const text of [closeoutComment(sale(), linked), announcementFor({ ...profile, formLink: url }, sale(), true)]) {
         expect(text).not.toContain('ABC');
         expect(text).not.toMatch(/docs\.google\.com|SKRYBSALE|SPRIGSALE/);
       }
@@ -549,6 +545,6 @@ describe('the Pro explanation', () => {
   it('explains the chain in plain words, says no data touches us, and uses no dashes', () => {
     expect(PRO_PRIVACY).toMatch(/no server of ours/);
     expect(PRO_PRIVACY).toMatch(/no buyer data/);
-    for (const text of [PRO_TITLE, PRO_PRIVACY, PRO_TEST_NOTE, ...PRO_POINTS]) expect(DASH_PATTERN.test(text)).toBe(false);
+    for (const text of [PRO_TITLE, PRO_PRIVACY, ...PRO_POINTS]) expect(DASH_PATTERN.test(text)).toBe(false);
   });
 });

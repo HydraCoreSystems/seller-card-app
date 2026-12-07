@@ -10,8 +10,6 @@ import { TERMS_URL } from '../core/entitlement';
 import { STAMP_TEXT_LIMIT, type CardDefaults, type StampPosition, type StampStrength, BAND_ALPHA } from '../core/settings';
 import { SETTINGS_COPY as C } from '../core/settingsCopy';
 import { stampText } from '../core/stamp';
-import { defaultVenue, venuesOf, withVenues } from '../core/venues';
-import { isPhil } from '../core/variant';
 import { useBackup } from '../lib/backupContext';
 import { pickDataText } from '../lib/dataFile';
 import { restoreFromFileText } from '../lib/driveBackup';
@@ -51,24 +49,17 @@ export default function SettingsScreen() {
   const store = useStore();
   const backup = useBackup();
   const { profile, settings, updateSettings } = store;
-  const rooms = isPhil();
-  const room = profile ? (rooms ? defaultVenue(profile) : null) : null;
   const working = backup.status === 'working';
   const [note, setNote] = useState<string | null>(null);
 
   const setStamp = (patch: Partial<typeof settings.stamp>) => updateSettings((s) => ({ ...s, stamp: { ...s.stamp, ...patch } }));
   const setCard = (patch: Partial<CardDefaults>) => updateSettings((s) => ({ ...s, card: { ...s.card, ...patch } }));
 
-  // Seller defaults live in the profile, in the room new sales start in, so a new sale and every card read the same lines.
+  // Seller defaults live in the profile, so a new sale and every card read the same lines.
   const saveLine = (key: 'shipping' | 'payment' | 'formLink', value: string) => {
-    if (!profile) return;
-    if (room) {
-      const list = venuesOf(profile).map((v) => (v.id === room.id ? { ...v, [key]: value } : v));
-      store.saveProfile(withVenues(profile, list, room.id));
-    } else store.saveProfile({ ...profile, [key]: value });
+    if (profile) store.saveProfile({ ...profile, [key]: value });
   };
-  const chooseRoom = (id: string) => profile && store.saveProfile(withVenues(profile, venuesOf(profile), id));
-  const lineOf = (key: 'shipping' | 'payment' | 'formLink') => (room ? room[key] : profile?.[key] ?? '');
+  const lineOf = (key: 'shipping' | 'payment' | 'formLink') => profile?.[key] ?? '';
 
   const data: BackupData = {
     profile: store.profile, plants: store.plants, sales: store.sales, records: store.records,
@@ -92,10 +83,10 @@ export default function SettingsScreen() {
 
   const s = settings.stamp;
   const [openedAt] = useState(() => Date.now());
-  const sample = stampText(profile?.sellerName || 'Your name', '', marketToday(profile), null, room?.name ?? '').main;
+  const sample = stampText(profile?.sellerName || 'Your name', '', marketToday(profile), null).main;
 
   return (
-    <Screen footer={<Button kind="secondary" title="Done" onPress={() => router.back()} />} lush>
+    <Screen footer={<Button kind="secondary" title="Done" onPress={() => router.back()} />}>
       <Reveal>
         <Note>{C.intro}</Note>
       </Reveal>
@@ -109,9 +100,6 @@ export default function SettingsScreen() {
       ) : (
         <Panel>
           <Note>{C.defaultsNote}</Note>
-          {rooms && venuesOf(profile).length > 1 ? (
-            <Choice label={C.roomLabel} value={defaultVenue(profile).id} options={venuesOf(profile).map((v, i) => ({ value: v.id, label: v.name.trim() || `Room ${i + 1}` }))} onChange={chooseRoom} />
-          ) : null}
           <SaveField label={C.shippingLabel} value={lineOf('shipping')} onSave={(v) => saveLine('shipping', v)} placeholder={C.shippingPlaceholder} multiline />
           <SaveField label={C.paymentLabel} value={lineOf('payment')} onSave={(v) => saveLine('payment', v)} placeholder={C.paymentPlaceholder} multiline />
           <Note>{C.moreInProfile}</Note>
@@ -156,7 +144,6 @@ export default function SettingsScreen() {
       <Panel>
         <Note>{C.cardNote}</Note>
         <Choice<CardDefaults['kind']> label={C.kindLabel} value={settings.card.kind} options={[{ value: 'auto', label: C.kindAuto }, { value: 'sale', label: C.kindSale }, { value: 'auction', label: C.kindAuction }]} onChange={(v) => setCard({ kind: v })} />
-        {rooms ? <SaveField label={C.noteLabel} value={settings.card.note} onSave={(v) => setCard({ note: v })} placeholder={C.notePlaceholder} multiline /> : null}
         <SaveField label={C.crossLabel} value={settings.card.crossListing} onSave={(v) => setCard({ crossListing: v })} placeholder={C.crossPlaceholder} />
       </Panel>
 
@@ -165,7 +152,7 @@ export default function SettingsScreen() {
           <H>{C.formTitle}</H>
           <Panel>
             <Note>{C.formNote}</Note>
-            <FormSetup link={lineOf('formLink')} resetKey={room?.id ?? 'profile'} onLink={(v) => saveLine('formLink', v)} perRoom={rooms} />
+            <FormSetup link={lineOf('formLink')} resetKey="profile" onLink={(v) => saveLine('formLink', v)} />
           </Panel>
         </>
       ) : null}

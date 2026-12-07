@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { announcementFor } from '../src/core/announce';
 import {
@@ -19,12 +19,6 @@ import { PRO_POINTS, PRO_PRIVACY, PRO_TITLE } from '../src/core/pro';
 import { DASH_PATTERN } from '../src/core/text';
 import type { Profile, Sale } from '../src/core/types';
 import { numberLots } from '../src/core/sale';
-
-const keep = process.env.EXPO_PUBLIC_APP_VARIANT;
-afterEach(() => {
-  if (keep === undefined) delete process.env.EXPO_PUBLIC_APP_VARIANT;
-  else process.env.EXPO_PUBLIC_APP_VARIANT = keep;
-});
 
 const NOW = Date.parse('2026-11-01T12:00:00Z');
 const DAY = 86_400_000;
@@ -70,10 +64,9 @@ describe('the entitlement check', () => {
   });
 
   it('sells only in the store product on an iPhone or iPad', () => {
-    expect(canSell('ios', false)).toBe(true);
-    expect(canSell('ios', true)).toBe(false);
-    expect(canSell('android', false)).toBe(false);
-    expect(canSell('web', false)).toBe(false);
+    expect(canSell('ios')).toBe(true);
+    expect(canSell('android')).toBe(false);
+    expect(canSell('web')).toBe(false);
   });
 });
 
@@ -118,18 +111,16 @@ describe('Pro in each build', () => {
   } as unknown as Sale;
 
   it('keeps the base announcement exactly as it was while Pro is off', () => {
-    delete process.env.EXPO_PUBLIC_APP_VARIANT;
     expect(announcementFor(profile, sale, false)).not.toContain('Message me within');
   });
 
   it('adds the buyer contact line in the base build once Pro is on', () => {
-    delete process.env.EXPO_PUBLIC_APP_VARIANT;
     const text = announcementFor(profile, sale, true);
     expect(text).toContain('within');
     expect(text.length).toBeGreaterThan(announcementFor(profile, sale, false).length);
   });
 
-  it('has no purchase code on the Phil path: the store module is not imported at load', () => {
+  it('loads the store module lazily, never at import', () => {
     const iap = readFileSync('src/lib/iap.ts', 'utf8');
     expect(iap).not.toMatch(/^import .* from 'expo-iap'/m);
   });

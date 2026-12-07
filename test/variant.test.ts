@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { APP_NAME, SUGGESTIONS_URL, appName, originLine } from '../src/core/brand';
@@ -9,18 +9,15 @@ import { COMMONS_NAME, commons } from '../src/core/formats/commons';
 import { markerFor, stampFor } from '../src/core/marker';
 import { numberLots } from '../src/core/sale';
 import type { Plant, Profile, Sale } from '../src/core/types';
-import { isPhil } from '../src/core/variant';
-import { resolveDefault, resolveProfile, withVenues, emptyVenue } from '../src/core/venues';
+
+const ROOT = join(__dirname, '..');
+const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 const keep = process.env.EXPO_PUBLIC_APP_VARIANT;
 afterEach(() => {
   if (keep === undefined) delete process.env.EXPO_PUBLIC_APP_VARIANT;
   else process.env.EXPO_PUBLIC_APP_VARIANT = keep;
 });
-const as = (v: 'phil' | undefined) => {
-  if (v) process.env.EXPO_PUBLIC_APP_VARIANT = v;
-  else delete process.env.EXPO_PUBLIC_APP_VARIANT;
-};
 
 const profile: Profile = {
   sellerName: 'Gathering Moss', timeZone: 'Eastern', sellerNumber: '12', growerNumber: '77', growerBusiness: 'Moss LLC', defaultFormat: 'commons',
@@ -33,40 +30,76 @@ const sale = (): Sale => ({
   endsAt: { day: '2026-11-03', time: '20:00' },
 } as unknown as Sale);
 
-describe('the two builds', () => {
-  it('is the closed test build unless the Phil variant is set', () => {
-    as(undefined);
-    expect(isPhil()).toBe(false);
-    as('phil');
-    expect(isPhil()).toBe(true);
+/** Every file under a folder, skipping what is not source. */
+function filesUnder(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    const rel = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      filesUnder(rel, out);
+    } else out.push(rel);
+  }
+  return out;
+}
+
+describe('the store build has one version only', () => {
+  it('has no variant file, no variant screens and no test wording left in the tree', () => {
+    for (const gone of ['src/core/variant.ts', 'src/screens/ProfilePhil.tsx', 'src/screens/SaleNewPhil.tsx', 'src/ui/phil.tsx', 'src/core/glance.ts', 'src/core/nomenclature.ts', 'assets/fonts']) {
+      expect(existsSync(join(ROOT, gone)), gone).toBe(false);
+    }
   });
 
-  it('closed test: the profile is used as is, so there are no rooms', () => {
-    as(undefined);
-    const rooms = withVenues(profile, [emptyVenue('a', 'Room A'), emptyVenue('b', 'Room B')], 'b');
-    expect(resolveProfile(rooms, { venueId: 'a' })).toBe(rooms);
-    expect(resolveDefault(rooms)).toBe(rooms);
+  it('never reads an app variant, in the code, the config, the scripts or the workflows', () => {
+    const files = [
+      ...filesUnder('src'), ...filesUnder('.github'), ...filesUnder('scripts'),
+      'app.config.js', 'app.json', 'package.json', 'eas.json', 'README.md',
+    ].filter((f) => existsSync(join(ROOT, f)) && /\.(tsx?|jsx?|json|ya?ml|md|py|sh)$/.test(f));
+    const hits: string[] = [];
+    for (const f of files) {
+      const text = read(f);
+      // The pattern names the variant mechanism and its wording. Phil's own name is fine where he is the contact or a seller.
+      if (/APP_VARIANT|isPhil|PRO_TEST_NOTE|test build\. There is no payment|phil-variant|Skrybix Phil|Phil (build|variant|test version)|\.sellercard\.phil/i.test(text)) hits.push(f);
+    }
+    expect(hits).toEqual([]);
   });
 
-  it('closed test: only a Commons grower number draws a circle, and the band reads as it always did', () => {
-    as(undefined);
-    expect(markerFor(profile)?.style).toBe('commons');
+  it('gives Pro only to a real store subscription', () => {
+    const iap = read('src/lib/iap.ts');
+    const entitlement = read('src/core/entitlement.ts');
+    const store = read('src/lib/store.tsx');
+    // The only place that decides Pro is the store answer, through entitlementFrom and isEntitled.
+    expect(iap).toMatch(/entitlementFrom\(subs, Date\.now\(\)\)/);
+    expect(iap).toMatch(/onChange\(!!e\)/);
+    expect(iap).toMatch(/getActiveSubscriptions/);
+    // Nothing reads the environment to decide it, and nothing hard codes it on.
+    for (const text of [iap, entitlement, store]) expect(text).not.toMatch(/process\.env/);
+    expect(store).toMatch(/pro: cachedPro\(\)/);
+    expect(store).not.toMatch(/pro: true/);
+    expect(entitlement).toMatch(/canSell\(platform: string\): boolean \{\s*return platform === 'ios';\s*\}/);
+  });
+
+  it('keeps the paywall reachable from the profile and from the Pro explainer', () => {
+    expect(existsSync(join(ROOT, 'src/app/paywall.tsx'))).toBe(true);
+    expect(read('src/ui/ProExplainer.tsx')).toMatch(/paywall/);
+    expect(read('src/app/paywall.tsx')).toMatch(/restore/i);
+  });
+});
+
+describe('what the cards say', () => {
+  it('draws a circle only for a Commons grower number, and the band reads as it always did', () => {
+    expect(markerFor(profile)).toEqual({ number: '77' });
     expect(markerFor({ ...profile, defaultFormat: 'generic' })).toBeNull();
     const plain = { ...profile, defaultFormat: 'generic', sellerNumber: '12' } as Profile;
     expect(stampFor(plain, '2026-11-01').main).toBe('Gathering Moss  ·  Seller #12  ·  November 1, 2026');
-    expect(stampFor({ ...plain, sellerNumber: '', venueName: 'Quiet Corner' } as Profile, '2026-11-01').main).toBe('Gathering Moss  ·  November 1, 2026');
+    expect(stampFor({ ...plain, sellerNumber: '' }, '2026-11-01').main).toBe('Gathering Moss  ·  November 1, 2026');
   });
 
-  it('production: names the Commons format in full, and the Phil build keeps its corrected label', () => {
-    as(undefined);
+  it('names the Commons format in full', () => {
     expect(commons.name).toBe('The Commons | Hoyas, Orchids and Other Rare Plants');
     expect(commons.name).toBe(COMMONS_NAME);
-    as('phil');
-    expect(commons.name).toBe('Commons sales card');
   });
 
-  it('production: the note and the location line print when filled in, and stay absent when empty', () => {
-    as(undefined);
+  it('prints the note and the location line when filled in, and leaves them off when empty', () => {
     const withFields = { ...profile, city: 'Fort Wayne', state: 'IN', zip: '46802' } as Profile;
     const filled = announcementFor(withFields, sale(), false);
     expect(filled).toContain('A note from me');
@@ -79,59 +112,40 @@ describe('the two builds', () => {
     const paid = announcementFor(withFields, sale(), true);
     expect(paid).toMatch(/within 24 hours/);
     expect(paid.replace(/\n[^\n]*within 24 hours[^\n]*\n?/, '\n')).toContain('Location: Fort Wayne, IN 46802');
-    as('phil');
-    const phil = announcementFor({ ...profile, city: 'Fort Wayne', zip: '46802' } as Profile, sale(), true);
-    expect(phil).toContain('A note from me');
-    expect(phil).toContain('Fort Wayne');
-    expect(phil).toMatch(/24 hours/);
   });
 });
 
 describe('the app name', () => {
-  const productionLine = 'Made with Skrybix by Gathering Moss';
-  const philLine = 'Made with Skrybix by Gathering Moss';
+  const line = 'Made with Skrybix by Gathering Moss';
 
   it('is Skrybix, and cannot silently go back', () => {
     expect(APP_NAME).toBe('Skrybix');
+    expect(appName()).toBe('Skrybix');
   });
 
-  it('production: says Skrybix on the origin line, the stamp and the announcement, and SprigList nowhere', () => {
-    as(undefined);
-    expect(appName()).toBe('Skrybix');
-    expect(originLine()).toBe(productionLine);
-    expect(stampFor(profile, '2026-11-01').origin).toBe(productionLine);
+  it('says Skrybix on the origin line, the stamp and the announcement, and SprigList nowhere', () => {
+    expect(originLine()).toBe(line);
+    expect(stampFor(profile, '2026-11-01').origin).toBe(line);
     const text = announcementFor(profile, sale(), false);
-    expect(text).toContain(productionLine);
+    expect(text).toContain(line);
     expect(text).not.toMatch(/sprig/i);
   });
 
-  it('Phil build: says Skrybix on the origin line, the stamp and the announcement, and SprigList nowhere', () => {
-    as('phil');
-    expect(appName()).toBe('Skrybix');
-    expect(originLine()).toBe(philLine);
-    expect(stampFor(profile, '2026-11-01').origin).toBe(philLine);
-    const text = announcementFor(profile, sale(), true);
-    expect(text).toContain(philLine);
-    expect(text).not.toMatch(/sprig/i);
-  });
-
-  it('installs as Skrybix in production and as Skrybix Phil beside it in the Phil build', () => {
+  it('installs as Skrybix whatever the environment says, with the production Google sign in scheme', () => {
     const appConfig = createRequire(join(__dirname, 'variant.test.ts'))('../app.config.js') as (a: { config: Record<string, unknown> }) => Record<string, unknown>;
     const config = { name: 'Skrybix', slug: 'seller-card-app' };
-    expect((JSON.parse(readFileSync(join(__dirname, '..', 'app.json'), 'utf8')) as { expo: { name: string } }).expo.name).toBe('Skrybix');
-    as(undefined);
+    expect((JSON.parse(read('app.json')) as { expo: { name: string } }).expo.name).toBe('Skrybix');
     const scheme = (c: Record<string, unknown>) =>
       ((c.ios as { infoPlist: { CFBundleURLTypes: { CFBundleURLSchemes: string[] }[] } }).infoPlist.CFBundleURLTypes[0].CFBundleURLSchemes[0]);
-    // Each build registers the Google sign in scheme of the client made for its own bundle ID.
-    expect(appConfig({ config })).toMatchObject({ name: 'Skrybix' });
-    expect(scheme(appConfig({ config }))).toBe('com.googleusercontent.apps.289863330767-73jnsfp2d7r35iqdn2i0b2evh7lqks03');
-    as('phil');
-    expect(appConfig({ config })).toMatchObject({ name: 'Skrybix Phil' });
-    expect(scheme(appConfig({ config }))).toBe('com.googleusercontent.apps.289863330767-9dqbfbgarn5pl8ek8tk898gdp4akcp86');
+    for (const v of [undefined, 'phil']) {
+      if (v) process.env.EXPO_PUBLIC_APP_VARIANT = v;
+      else delete process.env.EXPO_PUBLIC_APP_VARIANT;
+      expect(appConfig({ config })).toMatchObject({ name: 'Skrybix' });
+      expect(scheme(appConfig({ config }))).toBe('com.googleusercontent.apps.289863330767-73jnsfp2d7r35iqdn2i0b2evh7lqks03');
+    }
   });
 
-  it('production: writes the form word SKRYBSALE', () => {
-    as(undefined);
+  it('writes the form word SKRYBSALE', () => {
     expect(FORM_TOKEN).toBe('SKRYBSALE');
   });
 
@@ -141,21 +155,14 @@ describe('the app name', () => {
 
   it('keeps the dead name out of the source, apart from the old form word that keeps working and comments', () => {
     const found: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (/\.tsx?$/.test(entry.name)) {
-          readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
-            const code = line.trim();
-            const comment = /^(\/\/|\/?\*)/.test(code);
-            const kept = /LEGACY_FORM_TOKEN = 'SPRIGSALE'/.test(code);
-            if (/sprig/i.test(code) && !comment && !kept) found.push(`${path}:${i + 1}`);
-          });
-        }
-      }
-    };
-    walk(join(__dirname, '..', 'src'));
+    for (const path of filesUnder('src').filter((f) => /\.tsx?$/.test(f))) {
+      read(path).split('\n').forEach((raw, i) => {
+        const code = raw.trim();
+        const comment = /^(\/\/|\/?\*)/.test(code);
+        const kept = /LEGACY_FORM_TOKEN = 'SPRIGSALE'/.test(code);
+        if (/sprig/i.test(code) && !comment && !kept) found.push(`${path}:${i + 1}`);
+      });
+    }
     expect(found).toEqual([]);
   });
 });

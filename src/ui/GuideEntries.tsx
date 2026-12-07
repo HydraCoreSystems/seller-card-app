@@ -7,7 +7,7 @@ import { SETTINGS_COPY } from '../core/settingsCopy';
 import { Button, H, Note } from './kit';
 
 /** The profile's entries for the guide: the setup walkthrough, and Help when a guide is hosted. */
-export function GuideEntries({ onWalk, onRoomWalk, onSettings }: { onWalk: () => void; onRoomWalk?: () => void; onSettings?: () => void }) {
+export function GuideEntries({ onWalk, onSettings }: { onWalk: () => void; onSettings?: () => void }) {
   return (
     <>
       {onSettings ? (
@@ -20,7 +20,6 @@ export function GuideEntries({ onWalk, onRoomWalk, onSettings }: { onWalk: () =>
       <H>{WALK_COPY.replay}</H>
       <Note>{WALK_COPY.replayNote}</Note>
       <Button kind="secondary" title={WALK_COPY.replay} onPress={onWalk} style={{ marginBottom: 6 }} />
-      {onRoomWalk ? <Button kind="secondary" title={WALK_COPY.addRoomWalk} onPress={onRoomWalk} style={{ marginBottom: 6 }} /> : null}
       <H>{FEEDBACK_COPY.title}</H>
       <Note>{FEEDBACK_COPY.entryNote}</Note>
       <Button kind="secondary" title={FEEDBACK_COPY.entry} onPress={() => router.push('/feedback')} style={{ marginBottom: 6 }} />

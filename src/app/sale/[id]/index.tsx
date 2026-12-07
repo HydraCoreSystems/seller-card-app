@@ -12,15 +12,13 @@ import { saleSheet, sheetState, sheetTitle } from '../../../core/saleSheet';
 import { readClaims } from '../../../core/claimReport';
 import { shareSaleSheet } from '../../../lib/saleSheetFile';
 import { formatPrice, plantDisplayName } from '../../../core/text';
-import { isPhil } from '../../../core/variant';
-import { CONTACT_HOURS, resolveProfile, venueOf } from '../../../core/venues';
+import { CONTACT_HOURS } from '../../../core/venues';
 import { CardImageButton } from '../../../ui/CardImageButton';
 import { saveToGallery } from '../../../lib/stampPhoto';
 import { lotRecorded, useSale, useStore } from '../../../lib/store';
 import { FirstSaleChecklist } from '../../../ui/FirstSaleChecklist';
-import { LotCard } from '../../../ui/phil';
 import { Grid } from '../../../ui/layout';
-import { Button, CardText, Choice, Field, H, Note, Panel, Row, Screen, T, Thumb, colors } from '../../../ui/kit';
+import { Button, CardText, Choice, Field, H, Note, Panel, Row, Screen, Thumb, colors } from '../../../ui/kit';
 import { getStamped } from '../../../ui/StampedPhoto';
 import { WhenPicker, isComplete } from '../../../ui/WhenPicker';
 
@@ -31,8 +29,7 @@ export default function SaleScreen() {
   const [saving, setSaving] = useState<string | null>(null);
 
   if (!sale || !store.profile) return <Screen><Note>This showcase is gone.</Note></Screen>;
-  const profile = resolveProfile(store.profile, sale);
-  const room = venueOf(store.profile, sale);
+  const profile = store.profile;
   const announcement = announcementFor(store.profile, sale, store.pro);
   // Who is first in line on each lot, so a seller mid sale sees it on the lot itself.
   const leaders = new Map<number, string>();
@@ -72,7 +69,6 @@ export default function SaleScreen() {
           <Note>The lots below show who is first in line on each one.</Note>
         </Panel>
         <FirstSaleChecklist sale={sale} />
-        {isPhil() ? <Note>Room: {room.name}</Note> : null}
         <Field
           label="A note from you"
           value={sale.note ?? ''}
@@ -107,7 +103,7 @@ export default function SaleScreen() {
         ) : null}
         <H>Announcement</H>
         <CardText text={announcement} copyKey="announcement" label="Copy announcement" />
-        {isPhil() ? null : <CardImageButton text={announcement} profile={profile} formatId={sale.formatId} />}
+        <CardImageButton text={announcement} profile={profile} formatId={sale.formatId} />
 
         <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <H>Lots</H>
@@ -122,24 +118,10 @@ export default function SaleScreen() {
             style={{ marginBottom: 12 }}
           />
         ) : null}
-        <Grid min={T.name === 'phil' ? 280 : 250}>
+        <Grid min={250}>
         {sale.lots.map((lot) => {
           const record = lotRecorded(store.records, sale.id, lot);
           const memory = record ? null : lastSold(store.records, lot.name, lot.noid, sale.id);
-          if (T.name === 'phil') {
-            return (
-              <LotCard
-                key={lot.number}
-                photo={lot.photoUri}
-                number={lot.number}
-                name={plantDisplayName(lot.name, lot.noid) || 'Unnamed'}
-                price={lot.price === null ? null : `${sale.kind === 'auction' ? 'Opening bid ' : ''}${formatPrice(lot.price)}`}
-                soldTo={record ? record.buyer : null}
-                note={memory ? priceMemoryLine(memory) : !record && leaders.get(lot.number) ? `First in line: ${leaders.get(lot.number)}` : null}
-                onPress={() => router.push({ pathname: '/sale/[id]/post', params: { id: sale.id, lot: String(lot.number) } })}
-              />
-            );
-          }
           return (
             <Pressable
               key={lot.number}

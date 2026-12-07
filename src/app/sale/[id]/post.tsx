@@ -3,8 +3,6 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { announcementFor, listingFor } from '../../../core/announce';
 import { photosOf } from '../../../core/photos';
-import { isPhil } from '../../../core/variant';
-import { resolveProfile } from '../../../core/venues';
 import { CardImageButton } from '../../../ui/CardImageButton';
 import { useSale, useStore } from '../../../lib/store';
 import { useSizeClass } from '../../../ui/layout';
@@ -30,7 +28,7 @@ export default function PostScreen() {
   }, [sale, reachedEnd, saveSale, today]);
 
   if (!sale || !store.profile) return <Screen><Note>This showcase is gone.</Note></Screen>;
-  const profile = resolveProfile(store.profile, sale);
+  const profile = store.profile;
   const total = sale.lots.length;
   const side = regular && total > 0;
   const at = side ? Math.max(1, step) : step;
@@ -53,7 +51,7 @@ export default function PostScreen() {
       {side ? <H>Announcement</H> : null}
       <Note>Start the Grower Showcase post with this. Then go lot by lot.</Note>
       <CardText text={announcementFor(store.profile, sale, store.pro)} copyKey="announcement" label="Copy announcement" />
-      {isPhil() ? null : <CardImageButton text={announcementFor(store.profile, sale, store.pro)} profile={profile} formatId={sale.formatId} />}
+      <CardImageButton text={announcementFor(store.profile, sale, store.pro)} profile={profile} formatId={sale.formatId} />
     </>
   );
 

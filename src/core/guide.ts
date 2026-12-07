@@ -8,7 +8,7 @@
 export type StepId = 'welcome' | 'room' | 'seller' | 'location' | 'lines' | 'form' | 'done';
 
 export interface WalkFlags {
-  /** True when the checkout chain is on: always in the Phil build, and in the store product with Pro. */
+  /** True when the checkout chain is on, which is only with an active Pro subscription. */
   pro: boolean;
 }
 

@@ -84,22 +84,12 @@ npx expo start       # needs a development build for the camera and photo stamp
 npx expo export -p web   # browser build for a quick look
 ```
 
-## Two versions from one codebase
+## One version
 
-The build variant is the `EXPO_PUBLIC_APP_VARIANT` setting, read in `src/core/variant.ts`.
-
-* **Production** (nothing set): the app that goes to the App Store, installed as "Skrybix". The checkout
-  chain is in it but locked behind Pro, which is an auto renewable subscription (see `src/lib/iap.ts`).
-* **Phil test version** (`EXPO_PUBLIC_APP_VARIANT=phil`): the same app with the whole buyer checkout chain
-  and every Part Two item on and unlocked. There is no paywall in it. It installs beside the production
-  app as "Skrybix Phil" (package `com.gatheringmoss.sellercard.phil`) with its own data. `app.config.js`
-  makes that switch, and `app.json` is the production app.
-
-```bash
-npm run test:phil       # the same checks, run as the Phil version
-npm run start:phil      # run the Phil version
-EXPO_PUBLIC_APP_VARIANT=phil npx eas-cli@latest build --platform android   # a Phil build
-```
+The app has one build. It installs as "Skrybix" (`app.json`), and `app.config.js` only adds the Google sign in
+URL scheme. The buyer checkout chain is in it but locked behind Pro, which is an auto renewable subscription
+(see `src/lib/iap.ts`). No setting, environment variable or build flag unlocks Pro. The test version Phil
+uses lives on its own separate branch and is never built from this one.
 
 ### Pro and the paywall
 
@@ -107,10 +97,9 @@ Pro is two Apple auto renewable subscriptions, `com.gatheringmoss.sellercard.pro
 `com.gatheringmoss.sellercard.pro.annual`, in one subscription group. The annual plan carries the seven
 day free trial, set as an introductory offer in App Store Connect. The app shows prices and the trial
 only from what the App Store reports. The library is `expo-iap` (pinned exactly), used only in
-`src/lib/iap.ts`, and only in the production build on iOS. `src/core/entitlement.ts` holds the logic that
+`src/lib/iap.ts`, and only on iOS. `src/core/entitlement.ts` holds the logic that
 needs no phone. In the store, `pro` is on while a Pro subscription is active, and the last paid answer
-is remembered so Pro stays on with no signal. Anything locked sends the seller to `/paywall`. The Phil
-version holds `pro` on and never opens the store.
+is remembered so Pro stays on with no signal. Anything locked sends the seller to `/paywall`.
 
 ### Drive backup (Pro)
 

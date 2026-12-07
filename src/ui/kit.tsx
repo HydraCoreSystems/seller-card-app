@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Animated,
   Image,
@@ -15,17 +15,13 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { READABLE_WIDTH } from '../core/layout';
-import { Backdrop, Reveal } from './botanical';
 import { useSizeClass } from './layout';
 import { buttonLook, styleDefs } from './styleDefs';
 import { theme } from './theme';
 
-/** The theme this build wears: the closed test build keeps the original look, the Phil build gets the layered one. */
+/** The look of the app. */
 export const T = theme();
 export const colors = T.colors;
-
-/** True inside the deep green action bars, where buttons switch to cream. */
-const OnBar = createContext(false);
 
 /**
  * One screen. On a compact width it is a single scrolling column. On a regular width, plain content
@@ -33,7 +29,7 @@ const OnBar = createContext(false);
  * `panes`: two equal panes that scroll on their own, with the gutter at the middle, so an open
  * foldable's fold falls between them. On a compact width the same two things simply follow each other.
  */
-export function Screen({ children, footer, panes, lush }: { children?: ReactNode; footer?: ReactNode; panes?: [ReactNode, ReactNode]; lush?: boolean }) {
+export function Screen({ children, footer, panes }: { children?: ReactNode; footer?: ReactNode; panes?: [ReactNode, ReactNode] }) {
   // Android draws edge to edge, so keep buttons clear of the system navigation bar.
   const { bottom } = useSafeAreaInsets();
   const regular = useSizeClass() === 'regular';
@@ -46,8 +42,6 @@ export function Screen({ children, footer, panes, lush }: { children?: ReactNode
   const pad = [styles.screen, !footer && { paddingBottom: 40 + bottom }];
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {/* The Phil build's plant room: a soft botanical ground, whisper quiet on every screen. */}
-      {T.name === 'phil' ? <Backdrop lush={lush} /> : null}
       {panes && regular ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {panes.map((pane, i) => (
@@ -67,7 +61,7 @@ export function Screen({ children, footer, panes, lush }: { children?: ReactNode
       )}
       {footer ? (
         <View style={[styles.footer, { paddingBottom: 12 + bottom }]}>
-          <OnBar.Provider value={T.name === 'phil'}>{footer}</OnBar.Provider>
+          {footer}
         </View>
       ) : null}
     </View>
@@ -75,14 +69,6 @@ export function Screen({ children, footer, panes, lush }: { children?: ReactNode
 }
 
 export function H({ children }: { children: ReactNode }) {
-  if (T.name === 'phil') {
-    return (
-      <View style={styles.headRow}>
-        <View style={styles.headTick} />
-        <Text style={styles.headText}>{children}</Text>
-      </View>
-    );
-  }
   return <Text style={styles.h}>{children}</Text>;
 }
 
@@ -125,7 +111,6 @@ export function Button({
   /** Larger, for a screen read from arm's length, like packing with the phone propped open. */
   big?: boolean;
 }) {
-  const onBar = useContext(OnBar);
   const [scale] = useState(() => new Animated.Value(1));
   const animateTo = (v: number) =>
     Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 0 }).start();
@@ -137,9 +122,9 @@ export function Button({
         onPressIn={() => animateTo(0.96)}
         onPressOut={() => animateTo(1)}
         disabled={disabled}
-        style={({ pressed }) => [styles.btn, buttonLook(T, kind, pressed, onBar).box, big && { paddingVertical: 20 }, disabled && { opacity: 0.4 }]}
+        style={({ pressed }) => [styles.btn, buttonLook(T, kind, pressed).box, big && { paddingVertical: 20 }, disabled && { opacity: 0.4 }]}
       >
-        <Text style={[styles.btnText, buttonLook(T, kind, false, onBar).text, big && { fontSize: 20 }]}>{title}</Text>
+        <Text style={[styles.btnText, buttonLook(T, kind, false).text, big && { fontSize: 20 }]}>{title}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -250,8 +235,7 @@ export function CardText({ text, copyKey, label = 'Copy text' }: { text: string;
       />
     </View>
   );
-  // A built card settles in. The closed test build shows it as it always did.
-  return T.name === 'phil' ? <Reveal>{card}</Reveal> : card;
+  return card;
 }
 
 export function Thumb({ uri, size = 56 }: { uri: string | null; size?: number }) {
@@ -259,18 +243,6 @@ export function Thumb({ uri, size = 56 }: { uri: string | null; size?: number })
     return (
       <View style={[styles.thumb, { width: size, height: size }]}>
         <Text style={{ color: colors.soft, fontSize: 11 }}>No photo</Text>
-      </View>
-    );
-  }
-  if (T.name === 'phil') {
-    // A thin inner edge, so the photo reads as set into its card.
-    return (
-      <View style={[styles.thumb, { width: size, height: size, overflow: 'hidden' }]}>
-        <Image source={{ uri }} style={{ width: size, height: size }} />
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(31,42,31,0.16)' }}
-        />
       </View>
     );
   }

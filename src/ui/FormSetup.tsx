@@ -9,7 +9,7 @@ import { Button, Field, Note, colors } from './kit';
  * The standing form, in three one time moves: copy the template, link the copy to Sheets, paste the
  * form link once per room. A plain link gets its sale name tagged link built from the form page.
  */
-export function FormSetup({ link: formLink, resetKey, onLink, perRoom = true }: { link: string; resetKey: string; onLink: (link: string) => void; perRoom?: boolean }) {
+export function FormSetup({ link: formLink, resetKey, onLink }: { link: string; resetKey: string; onLink: (link: string) => void }) {
   const [open, setOpen] = useState(false);
   // What the last automatic build did: the plain link it started from, and the tagged link it made, or null when it couldn't.
   const [tried, setTried] = useState<{ from: string; to: string | null } | null>(null);
@@ -60,7 +60,7 @@ export function FormSetup({ link: formLink, resetKey, onLink, perRoom = true }: 
           <Note>
             Open Responses and tap Link to Sheets, once. From then on every answer lands in that sheet, in your own Google Drive, on its own.
           </Note>
-          <Text style={{ fontWeight: '600', color: colors.ink, marginTop: 8 }}>3. Paste your form link below, once{perRoom ? ' per room' : ''}</Text>
+          <Text style={{ fontWeight: '600', color: colors.ink, marginTop: 8 }}>3. Paste your form link below, once</Text>
           <Note>
             Tap Send in your form, copy the link, and leave Shorten URL unticked. The app adds the sale name to it for you.
           </Note>
