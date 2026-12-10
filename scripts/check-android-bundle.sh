@@ -25,9 +25,9 @@ say "== Manifest =="
 MANIFEST="$WORK/base/manifest/AndroidManifest.xml"
 strings -n 4 "$MANIFEST" > "$WORK/manifest.txt"
 PKG=com.gatheringmoss.sellercard
-if grep -qx "$PKG" "$WORK/manifest.txt"; then say "package: $PKG (found)"; else say "package $PKG NOT FOUND"; FAIL=1; fi
+if grep -qF "$PKG" "$WORK/manifest.txt"; then say "package: $PKG (found)"; else say "package $PKG NOT FOUND"; FAIL=1; fi
 say "version strings and permissions in the manifest:"
-grep -E "^[0-9]+\.[0-9]+\.[0-9]+$|android\.permission\.|com\.android\.vending|com\.google\.android" "$WORK/manifest.txt" | sort -u | sed 's/^/  /'
+grep -aoE "[0-9]+\.[0-9]+\.[0-9]+|android\.permission\.|com\.android\.vending|com\.google\.android" "$WORK/manifest.txt" | sort -u | sed 's/^/  /'
 say "versionCode, from the build: ${GITHUB_RUN_NUMBER:-unknown}"
 say ""
 say "== String scans over the code and the app bundle =="
