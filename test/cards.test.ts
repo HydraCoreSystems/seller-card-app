@@ -78,9 +78,15 @@ describe('every format', () => {
           expect(outputs.announcement).toContain('US Hoya Market');
           expect(outputs.announcement).toContain('Sunday, October 25 at 7:00 PM Central');
         });
-        it(`${kind} announcement names the event a Grower Showcase and the lots Market Listings`, () => {
-          expect(outputs.announcement).toMatch(/grower showcase/i);
-          expect(outputs.announcement).toContain('Market Listing');
+        it(`${kind} announcement names the event in the format's own words`, () => {
+          if (format.id === 'commons') {
+            expect(outputs.announcement).toMatch(/grower showcase/i);
+            expect(outputs.announcement).toContain('Market Listing');
+          } else {
+            expect(outputs.announcement).toMatch(/^(SALE|AUCTION)/);
+            expect(outputs.announcement).toContain('Listing');
+            expect(outputs.announcement).not.toMatch(/grower showcase|market listing|plant/i);
+          }
         });
       }
     });
@@ -194,7 +200,7 @@ describe('sales record', () => {
   });
   it('exports a simple spreadsheet file', () => {
     expect(recordsToCsv(records)).toBe(
-      'Date,Plant,Buyer,Price,Lot\r\n' +
+      'Date,Item,Buyer,Price,Lot\r\n' +
         '2026-10-24,Hoya carnosa,Jane Rivera,25.00,1\r\n' +
         '2026-10-23,"Hoya kerrii, splash","Tom ""T"" Okafor",40.00,3\r\n',
     );

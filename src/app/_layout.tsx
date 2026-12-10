@@ -27,20 +27,20 @@ export default function Layout() {
             contentStyle: { backgroundColor: colors.bg },
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'My plants' }} />
+          <Stack.Screen name="index" options={{ title: 'My items' }} />
           <Stack.Screen name="profile" options={{ title: 'Seller profile' }} />
           <Stack.Screen name="sales" options={{ title: 'Sales record' }} />
           <Stack.Screen name="leftovers" options={{ title: 'Leftovers' }} />
           <Stack.Screen name="totals" options={{ title: 'Season totals' }} />
           <Stack.Screen name="sheet" options={{ title: 'Sale Sheet' }} />
-          <Stack.Screen name="plant/[id]" options={{ title: 'Plant' }} />
-          <Stack.Screen name="sale/new" options={{ title: 'New Grower Showcase' }} />
-          <Stack.Screen name="sale/[id]/index" options={{ title: 'Grower Showcase' }} />
-          <Stack.Screen name="sale/[id]/post" options={{ title: 'Post the showcase' }} />
-          <Stack.Screen name="sale/[id]/add" options={{ title: 'Add plants' }} />
+          <Stack.Screen name="plant/[id]" options={{ title: 'Item' }} />
+          <Stack.Screen name="sale/new" options={{ title: 'New sale' }} />
+          <Stack.Screen name="sale/[id]/index" options={{ title: 'Sale' }} />
+          <Stack.Screen name="sale/[id]/post" options={{ title: 'Post the sale' }} />
+          <Stack.Screen name="sale/[id]/add" options={{ title: 'Add items' }} />
           <Stack.Screen name="sale/[id]/lot" options={{ title: 'Lot' }} />
           <Stack.Screen name="sale/[id]/claims" options={{ title: 'Claims' }} />
-          <Stack.Screen name="sale/[id]/rundown" options={{ title: 'After the showcase' }} />
+          <Stack.Screen name="sale/[id]/rundown" options={{ title: 'After the sale' }} />
           <Stack.Screen name="sale/[id]/checkout" options={{ title: 'Buyer checkout' }} />
           <Stack.Screen name="sale/[id]/packing" options={{ title: 'Packing' }} />
           <Stack.Screen name="sale/[id]/money" options={{ title: 'What you kept' }} />

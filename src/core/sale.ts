@@ -46,15 +46,15 @@ export function addPlantsToSale(sale: Sale, plants: Plant[]): Sale {
   return { ...sale, lastLotNumber: start + added.length - 1, lots: [...sale.lots, ...added] };
 }
 
-/** The words of the add plants screen. Plain words, US spelling, no dashes. */
+/** The words of the add items screen. Plain words, US spelling, no dashes. */
 export const ADD_PLANTS_COPY = {
-  button: 'Add plants',
-  title: 'Add plants',
-  intro: 'Pick plants from your list to add to this showcase. They get the next lot numbers. Lots already here keep their numbers, and claims already recorded stay as they are.',
-  empty: 'Every plant on your list is already here or sold. Type a new one below.',
-  typeNew: 'Type a new plant instead',
-  confirm: (n: number, first: number) => (n === 1 ? `Add 1 plant as lot ${first}` : `Add ${n} plants as lots ${first} to ${first + n - 1}`),
+  button: 'Add items',
+  title: 'Add items',
+  intro: 'Pick items from your list to add to this sale. They get the next lot numbers. Lots already here keep their numbers, and claims already recorded stay as they are.',
+  empty: 'Every item on your list is already here or sold. Type a new one below.',
+  typeNew: 'Type a new item instead',
+  confirm: (n: number, first: number) => (n === 1 ? `Add 1 item as lot ${first}` : `Add ${n} items as lots ${first} to ${first + n - 1}`),
   noPrice: 'No price yet',
-  closed: 'This showcase is closed, so no plants can be added to it.',
+  closed: 'This sale is closed, so no items can be added to it.',
   after: 'Added. The announcement and the lot list now include the new lots. Post them in your group the same way as the first ones.',
 };

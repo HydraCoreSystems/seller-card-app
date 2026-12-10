@@ -160,10 +160,10 @@ export function hasData(d: BackupData): boolean {
   return !!d.profile || d.plants.length > 0 || d.sales.length > 0 || d.records.length > 0;
 }
 
-/** "12 plants, 3 showcases, 9 sales" for the restore question. */
+/** "12 items, 3 sales, 9 sale records" for the restore question. */
 export function summary(b: Backup): string {
   const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-  return [n(b.data.plants.length, 'plant', 'plants'), n(b.data.sales.length, 'showcase', 'showcases'), n(b.data.records.length, 'sale record', 'sale records')].join(', ');
+  return [n(b.data.plants.length, 'item', 'items'), n(b.data.sales.length, 'sale', 'sales'), n(b.data.records.length, 'sale record', 'sale records')].join(', ');
 }
 
 /** The part of the backup that shows a change: the data, without the revision or the time. */

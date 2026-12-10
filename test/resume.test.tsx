@@ -39,11 +39,11 @@ describe('which screens are remembered', () => {
 
   it('names the screen in plain words and uses no dashes', () => {
     expect(screenName('/sale/abc/claims')).toBe('claims');
-    expect(screenName('/sale/abc')).toBe('the showcase');
+    expect(screenName('/sale/abc')).toBe('the sale');
     for (const t of [RESUME_COPY.title, RESUME_COPY.where('claims'), ...['', 'post', 'lot', 'claims', 'rundown', 'checkout', 'packing', 'money'].map((s) => screenName(`/sale/a/${s}`))]) {
       expect(DASH_PATTERN.test(t), t).toBe(false);
     }
-    expect(resumeName(makeSale('a'))).toBe('Grower Showcase, 2 lots');
+    expect(resumeName(makeSale('a'))).toBe('Sale, 2 lots');
     expect(resumeName(makeSale('a', { name: 'Purge night' }))).toBe('Purge night');
   });
 });

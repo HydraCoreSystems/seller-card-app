@@ -1,3 +1,4 @@
+import { showcaseWord } from '../core/brand';
 import { marketToday } from '../core/marketTime';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -22,7 +23,7 @@ export default function SalesScreen() {
   return (
     <Screen>
       <Button title="Season totals" disabled={!store.records.length} onPress={() => router.push('/totals')} style={{ marginBottom: 12 }} />
-      <Field label="Search" value={query} onChangeText={setQuery} placeholder="Plant, buyer or date" />
+      <Field label="Search" value={query} onChangeText={setQuery} placeholder="Item, buyer or date" />
       <Row style={{ marginBottom: 12 }}>
         <Button
           kind="secondary"
@@ -36,7 +37,7 @@ export default function SalesScreen() {
 
       {adding ? (
         <Panel>
-          <Field label="Plant" value={plantName} onChangeText={setPlantName} />
+          <Field label="Item" value={plantName} onChangeText={setPlantName} />
           <Field label="Buyer" value={buyer} onChangeText={setBuyer} />
           <Field label="Price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
           <Button
@@ -84,11 +85,11 @@ export default function SalesScreen() {
 
       {store.sales.length ? (
         <>
-          <H>Your Grower Showcases</H>
+          <H>Your sales</H>
           {store.sales.map((s) => (
             <Pressable key={s.id} accessibilityRole="button" onPress={() => router.push(`/sale/${s.id}`)} style={styles.panel}>
               <Text style={{ fontWeight: '600', color: colors.ink }}>
-                {s.kind === 'auction' ? 'Grower Showcase auction' : 'Grower Showcase'} of {s.lots.length} lots
+                {s.kind === 'auction' ? `${showcaseWord(s.formatId)} auction` : showcaseWord(s.formatId)} of {s.lots.length} lots
               </Text>
               <Text style={{ color: colors.soft }}>Made {formatDay(s.createdAt)}</Text>
             </Pressable>

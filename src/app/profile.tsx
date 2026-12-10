@@ -108,7 +108,7 @@ export default function ProfileScreen() {
         onChangeText={set('claimRules')}
         placeholder="First clear claim wins. Pay within 24 hours."
         multiline
-        hint="Goes on every Grower Showcase announcement. You can change it for any one showcase."
+        hint="Goes on every sale announcement. You can change it for any one sale."
       />
       <Choice
         label="Winners pay within"
@@ -191,14 +191,14 @@ export default function ProfileScreen() {
       <Note>{originLine()}</Note>
       <H>Try it out</H>
       {store.sample ? (
-        <Button kind="secondary" title="Leave the sample showcase" onPress={() => { store.leaveSample(); router.back(); }} />
+        <Button kind="secondary" title="Leave the sample sale" onPress={() => { store.leaveSample(); router.back(); }} />
       ) : (
         <>
           <Note>
-            A finished sample showcase with a made up seller and buyers: claims, a rundown, one lot paid, one
+            A finished sample sale with a made up seller and buyers: claims, a rundown, one lot paid, one
             waiting and two leftovers. Your own plants and records wait safely aside until you leave it.
           </Note>
-          <Button kind="secondary" title="Open a sample showcase" onPress={() => { store.openSample(); router.back(); }} />
+          <Button kind="secondary" title="Open a sample sale" onPress={() => { store.openSample(); router.back(); }} />
         </>
       )}
       <H>Got an idea?</H>

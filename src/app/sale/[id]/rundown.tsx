@@ -45,7 +45,7 @@ export default function RundownScreen() {
 
   const checkout = useCheckout(sale);
 
-  if (!sale || !checkout || !store.profile) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale || !checkout || !store.profile) return <Screen><Note>This sale is gone.</Note></Screen>;
 
   // Everything below reads the room this showcase ran in, so its shipping, payment and wording are the ones used.
   const { rundown, room: profile, rows, deadline, link } = checkout;
@@ -85,7 +85,7 @@ export default function RundownScreen() {
       .filter((l) => l.winner && !l.ruled)
       .map((l) => ({ lotNumber: l.number, plantName: l.name, buyer: l.winner!, price: l.price }));
     store.closeSale(sale, winners, unclaimedLots(rundown, sale), claimOrderOf(rundown));
-    setClosedNote('The showcase is closed. Your record is kept in the app.');
+    setClosedNote('The sale is closed. Your record is kept in the app.');
     // The end of a sale is the winners' messages, each carrying the checkout form link. Go straight there.
     router.push({ pathname: '/sale/[id]/checkout', params: { id: sale.id } });
   };
@@ -102,12 +102,12 @@ export default function RundownScreen() {
       invoice={sale.closedAt ? invoiceFor(chosen.name) : undefined}
       reminder={
         sale.closedAt && waitingNames.has(chosen.name)
-          ? reminderMessage(chosen, pro && rowOf(chosen.name) ? profileForReminder(rowOf(chosen.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null)
+          ? reminderMessage(chosen, pro && rowOf(chosen.name) ? profileForReminder(rowOf(chosen.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null, sale.formatId)
           : undefined
       }
     />
   ) : (
-    <Note>{sale.closedAt ? 'No winners on this showcase.' : 'No winners yet.'}</Note>
+    <Note>{sale.closedAt ? 'No winners on this sale.' : 'No winners yet.'}</Note>
   );
 
   const notices = (
@@ -219,11 +219,11 @@ export default function RundownScreen() {
                 closed
                 row={pro ? rowOf(b.name) : undefined}
                 invoice={invoiceFor(b.name)}
-                reminder={reminderMessage(b, pro && rowOf(b.name) ? profileForReminder(rowOf(b.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null)}
+                reminder={reminderMessage(b, pro && rowOf(b.name) ? profileForReminder(rowOf(b.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null, sale.formatId)}
               />
             ))
           ) : (
-            <Note>{rundown.buyers.length ? 'Everyone’s settled up.' : 'No winners on this showcase.'}</Note>
+            <Note>{rundown.buyers.length ? 'Everyone’s settled up.' : 'No winners on this sale.'}</Note>
           )}
           {paid.length ? <H>Paid</H> : null}
           {paid.map((b) => (
@@ -270,7 +270,7 @@ export default function RundownScreen() {
   );
   const footerNode = (
     <Button
-      title={status ?? (sale.closedAt ? 'Save the Sales Record' : 'Close the showcase and save the record')}
+      title={status ?? (sale.closedAt ? 'Save the Sales Record' : 'Close the sale and save the record')}
       disabled={status === 'Making the record'}
       onPress={sale.closedAt ? save : close}
     />
@@ -550,7 +550,7 @@ function CheckoutLines({ row, saleId, closed }: { row: CheckoutRow; saleId: stri
         {row.pickup
           ? `Local pickup. Owes ${formatPrice(row.totalOwed) || '$0'}.`
           : row.totalKnown
-            ? `${formatPrice(row.plantsTotal) || '$0'} in plants, ${formatPrice(row.shippingCharge ?? 0) || '$0'} shipping. Owes ${formatPrice(row.totalOwed) || '$0'}.`
+            ? `${formatPrice(row.plantsTotal) || '$0'} in items, ${formatPrice(row.shippingCharge ?? 0) || '$0'} shipping. Owes ${formatPrice(row.totalOwed) || '$0'}.`
             : `${formatPrice(row.plantsTotal) || '$0'} in plants. Shipping isn’t added up yet${row.shippingNote ? ` (${row.shippingNote})` : ''}.`}
       </Text>
       {!row.pickup && row.shippingCharge === null && closed ? (
@@ -677,7 +677,7 @@ function LotsTable({ lots }: { lots: RundownLot[] }) {
     <View accessibilityRole="table">
       <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.line }}>
         <Text style={[cell, head, { width: 36 }]}>Lot</Text>
-        <Text style={[cell, head, { flex: 3 }]}>Plant</Text>
+        <Text style={[cell, head, { flex: 3 }]}>Item</Text>
         <Text style={[cell, head, { flex: 1, textAlign: 'right' }]}>Price</Text>
         <Text style={[cell, head, { flex: 2, textAlign: 'right' }]}>Winner</Text>
       </View>

@@ -12,7 +12,7 @@ export default function AddPlantsScreen() {
   const store = useStore();
   const sale = useSale(id);
   const [picked, setPicked] = useState<string[]>([]);
-  if (!sale) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale) return <Screen><Note>This sale is gone.</Note></Screen>;
   if (sale.closedAt) return <Screen><Note>{C.closed}</Note></Screen>;
 
   const choices = plantsToAdd(store.plants, sale);

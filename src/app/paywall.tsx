@@ -72,7 +72,7 @@ export default function Paywall() {
         </Text>
       ))}
       <Text style={{ color: colors.mossDark, fontWeight: '600', marginVertical: 8 }}>{PRO_PRIVACY}</Text>
-      <Note>Everything else in Skrybix stays free: your plants, cards, announcements, claims and sales record.</Note>
+      <Note>Everything else in Skrybix stays free: your items, cards, announcements, claims and sales record.</Note>
 
       {store.pro ? (
         <Panel>

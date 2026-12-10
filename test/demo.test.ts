@@ -14,7 +14,7 @@ const d = sampleData(now);
 const sale = d.sales[0];
 const rundown = buildRundown({ sale, profile: d.profile, report: readClaims(sale.claimText, sale, d.profile), records: d.records });
 
-describe('the sample showcase', () => {
+describe('the sample sale', () => {
   it('reads its own thread the way the claim tracker reads a real one', () => {
     expect(rundown.lots.map((l) => [l.number, l.winner, l.line])).toEqual([
       [1, 'Jada Winslow', ['Marcus Bell']],
@@ -35,7 +35,7 @@ describe('the sample showcase', () => {
   it('gives buyer memory, price memory and season totals something to say', () => {
     expect(buyerHistory(d.records, SAMPLE_SALE_ID).get('jadawinslow')).toBeTruthy();
     expect(d.buyerNotes).toHaveProperty('jadawinslow');
-    const forSale = d.plants.find((p) => !p.sold && p.name === 'Hoya carnosa Krimson Queen')!;
+    const forSale = d.plants.find((p) => !p.sold && p.name === 'Blue Pyrex mixing bowl')!;
     expect(lastSold(d.records, forSale.name, forSale.noid)).toEqual({ price: 25, date: '2026-10-25' });
     const month = seasonTotals(d.records, d.sales, 'month', null).find((p) => p.key === '2026-10')!;
     expect(month).toMatchObject({ plants: 2, gross: 25, shipping: 10, unpaid: 18 });
@@ -44,6 +44,10 @@ describe('the sample showcase', () => {
   it('uses made up names only, and no dashes in anything a member reads', () => {
     const words = JSON.stringify([d.profile, d.plants.map((p) => [p.name, p.notes]), d.records.map((r) => [r.buyer, r.plantName]), d.buyerNotes, sale.claimText]);
     expect(words).not.toMatch(/Phil|Achleman|Gathering Moss|Commons/);
+    // Mixed lots, and no tie or seller judgment anywhere in it.
+    expect(words).not.toMatch(/\btie\b|seller (call|pick|judg)|if \w+ passes/i);
+    expect(d.plants.filter((p) => /hoya|plant|noid/i.test(p.name)).length).toBeLessThan(d.plants.length / 2);
+    expect(new Set(d.plants.map((p) => p.name)).size).toBeGreaterThan(4);
     for (const s of [d.profile.shipping, d.profile.payment, d.profile.claimRules, sale.claimText!, ...Object.values(d.buyerNotes), ...d.plants.map((p) => p.notes)]) {
       expect(s).not.toMatch(DASH_PATTERN);
     }

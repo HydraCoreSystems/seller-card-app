@@ -62,7 +62,7 @@ function printHtml(html: string) {
   w.print();
 }
 
-const NOTHING = <Note>Nothing here yet. Close a showcase on your phone and let it back up, then reload this page.</Note>;
+const NOTHING = <Note>Nothing here yet. Close a sale on your phone and let it back up, then reload this page.</Note>;
 
 /* ---------- rundown ---------- */
 
@@ -80,7 +80,7 @@ function BuyerRow({ row, saleId, commit, saving }: { row: CheckoutRow } & Pick<V
       </Text>
       <Text style={{ color: colors.soft, fontSize: 13, marginBottom: 6 }}>
         Stage: {row.stage}. {row.contacted ? 'Checkout form is in.' : 'No checkout form yet.'}{' '}
-        {row.pickup ? 'Local pickup.' : row.totalKnown ? `${dollars(row.plantsTotal)} in plants, ${dollars(row.shippingCharge ?? 0)} shipping.` : 'Shipping is not added up yet.'}
+        {row.pickup ? 'Local pickup.' : row.totalKnown ? `${dollars(row.plantsTotal)} in items, ${dollars(row.shippingCharge ?? 0)} shipping.` : 'Shipping is not added up yet.'}
       </Text>
       <Choice
         value={payment}
@@ -128,7 +128,7 @@ export function RundownView(p: ViewProps) {
           {sale.closedAt ? ` Closed ${formatDay(sale.closedAt)}.` : ' Not closed yet. Close it on your phone.'}
         </Text>
       </Panel>
-      {rows.length ? rows.map((r) => <BuyerRow key={r.key} row={r} saleId={sale.id} commit={p.commit} saving={p.saving} />) : <Note>No winners on this showcase yet.</Note>}
+      {rows.length ? rows.map((r) => <BuyerRow key={r.key} row={r} saleId={sale.id} commit={p.commit} saving={p.saving} />) : <Note>No winners on this sale yet.</Note>}
     </>
   );
 }
@@ -231,7 +231,7 @@ export function ProfitView(p: ViewProps) {
       )}
       {sale && money && money.lots.length ? (
         <>
-          <H>Costs for one showcase</H>
+          <H>Costs for one sale</H>
           <SalePicker sales={sales} value={sale.id} onChange={setPicked} />
           <Panel>
             <View style={{ flexDirection: 'row' }}>

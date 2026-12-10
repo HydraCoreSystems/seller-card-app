@@ -1,3 +1,4 @@
+import { showcaseWord } from './brand';
 import type { Fulfillment, Sale, SaleRecord } from './types';
 import { buyerKey } from './buyers';
 
@@ -33,7 +34,7 @@ export const RESUME_COPY = {
 };
 
 const SCREENS: Record<string, string> = {
-  '': 'the showcase',
+  '': 'the sale',
   post: 'posting',
   lot: 'a lot',
   claims: 'claims',
@@ -109,10 +110,10 @@ export function draftFor(resume: Resume | null, saleId: string, n: string | null
   return d && d.n === (n ?? null) ? d : null;
 }
 
-/** What the Home entry calls the sale: the seller's own name for it, or the showcase and its lot count. */
+/** What the Home entry calls the sale: the seller's own name for it, or the sale and its lot count. */
 export function resumeName(sale: Sale): string {
   const named = sale.name?.trim();
   if (named) return named;
   const n = sale.lots.length;
-  return `${sale.kind === 'auction' ? 'Grower Showcase auction' : 'Grower Showcase'}, ${n} ${n === 1 ? 'lot' : 'lots'}`;
+  return `${sale.kind === 'auction' ? `${showcaseWord(sale.formatId)} auction` : showcaseWord(sale.formatId)}, ${n} ${n === 1 ? 'lot' : 'lots'}`;
 }

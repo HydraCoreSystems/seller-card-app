@@ -31,11 +31,21 @@ const response = (row: number, name: string, extra: Partial<CheckoutResponse> = 
 
 const buyer = (name: string, total: number, payment: RundownBuyer['payment'] = null, lots = [{ number: 1, name: 'Hoya carnosa', price: total }]): RundownBuyer => ({ name, lots, total, history: null, payment });
 
+describe('the words follow the format: items for everyone, plants inside The Commons', () => {
+  it('says item in a general sale and plant in a Commons sale, on the same lines', () => {
+    const general = contactLine(sale(), room1());
+    const plants = contactLine({ ...sale(), formatId: 'commons' }, room1());
+    expect(general).toContain('the item goes to the next in line');
+    expect(general).not.toMatch(/plant/i);
+    expect(plants).toContain('the plant goes to the next in line');
+  });
+});
+
 describe('the buyer contact deadline line', () => {
   it('names a real clock time: sale end plus the deadline hours, as a day and a time', () => {
     expect(contactDeadlineText(sale(), room1())).toBe('Monday, November 2 at 9:00 PM Eastern');
     expect(contactLine(sale(), room1())).toBe(
-      'Message me within 24 hours of the sale ending, by Monday, November 2 at 9:00 PM Eastern, to arrange payment and shipping or pickup. If I don\'t hear from you by then, the plant goes to the next in line.',
+      'Message me within 24 hours of the sale ending, by Monday, November 2 at 9:00 PM Eastern, to arrange payment and shipping or pickup. If I don\'t hear from you by then, the item goes to the next in line.',
     );
   });
 
@@ -54,7 +64,7 @@ describe('the buyer contact deadline line', () => {
   it('says so in words when the sale has no end time, never inventing a clock time', () => {
     const open = sale({ endsAt: null });
     expect(contactDeadlineText(open, room1())).toBeNull();
-    expect(contactLine(open, room1())).toBe('Message me within 24 hours of the sale ending to arrange payment and shipping or pickup. If I don\'t hear from you, the plant goes to the next in line.');
+    expect(contactLine(open, room1())).toBe('Message me within 24 hours of the sale ending to arrange payment and shipping or pickup. If I don\'t hear from you, the item goes to the next in line.');
   });
 
   it('rolls over the end of a month and the end of a year', () => {
@@ -346,7 +356,7 @@ describe('the paid gate on the label export', () => {
 
   it('drafts the shipped message with the tracking number in it', () => {
     const msg = shippedMessage({ buyer: 'Jada Winslow', lots: [{ number: 1, name: 'Hoya carnosa', price: 25 }], tracking: '9400 1000 0000 0000 0000 00' });
-    expect(msg).toContain('Hi Jada! Your plants shipped.');
+    expect(msg).toContain('Hi Jada! Your items shipped.');
     expect(msg).toContain('Tracking number: 9400 1000 0000 0000 0000 00');
     expect(DASH_PATTERN.test(msg.replace(/9400 1000 0000 0000 0000 00/, ''))).toBe(false);
   });

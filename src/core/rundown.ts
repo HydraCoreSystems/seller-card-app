@@ -3,7 +3,7 @@
  * and gives back who won each lot, who's next in line, what each buyer owes, and anything
  * a buyer asked that the seller should answer. The Sales Record document is printed from it.
  */
-import { originLine, SHOWCASE } from './brand';
+import { originLine, showcaseWord } from './brand';
 import { buyerHistory, buyerKey as key, type BuyerHistory } from './buyers';
 import type { ClaimReport, ThreadComment } from './claims';
 import { cleanMentions, showTime, spoken } from './claims';
@@ -242,14 +242,14 @@ th{font-size:11px;color:#5E6B5E;font-weight:600}.n{width:28px}.m{text-align:righ
 .soft{color:#5E6B5E}.warn{color:#9A5B00;font-weight:600}.totals td{border:none;padding:2px 12px 2px 0}
 ul{padding-left:18px;margin:0}li{margin-bottom:4px}footer{margin-top:28px;font-size:10px;color:#5E6B5E}
 </style></head><body>
-<h1>${esc(title)}</h1><div class="soft">${SHOWCASE}, ${esc(formatLongDate(r.day))}</div>
+<h1>${esc(title)}</h1><div class="soft">${showcaseWord(r.formatId)}, ${esc(formatLongDate(r.day))}</div>
 <h2>Totals</h2><table class="totals">
 <tr><td>Lots claimed</td><td><b>${r.lotsClaimed} of ${r.lotsOffered}</b></td></tr>
 <tr><td>Claimed value</td><td><b>${money(r.claimedValue)}</b></td></tr>
 ${r.shipping ? `<tr><td>Shipping</td><td>${esc(r.shipping)}</td></tr>` : ''}
 ${r.payment ? `<tr><td>Payment</td><td>${esc(r.payment)}</td></tr>` : ''}
 </table>
-<h2>Winners by lot</h2><table><tr><th>Lot</th><th>Plant</th><th class="m">Price</th><th>Winner</th><th>Alternates, in order</th></tr>${lotRows}</table>
+<h2>Winners by lot</h2><table><tr><th>Lot</th><th>${r.formatId === 'commons' ? 'Plant' : 'Item'}</th><th class="m">Price</th><th>Winner</th><th>Alternates, in order</th></tr>${lotRows}</table>
 <h2>Buyer totals</h2>${r.buyers.length ? `<table><tr><th>Buyer</th><th>Lots</th><th class="m">Total</th></tr>${buyerRows}</table>` : '<p class="soft">No winners yet.</p>'}
 <h2>Open buyer questions</h2>${questions}
 <footer>${esc(originLine())}</footer>
