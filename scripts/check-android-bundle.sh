@@ -28,6 +28,8 @@ PKG=com.gatheringmoss.sellercard
 if grep -qF "$PKG" "$WORK/manifest.txt"; then say "package: $PKG (found)"; else say "package $PKG NOT FOUND"; FAIL=1; fi
 say "version strings and permissions in the manifest:"
 grep -aoE "[0-9]+\.[0-9]+\.[0-9]+|android\.permission\.|com\.android\.vending|com\.google\.android" "$WORK/manifest.txt" | sort -u | sed 's/^/  /'
+WANT_VERSION="$(node -p "require('./app.json').expo.version" 2>/dev/null || true)"
+if [ -n "$WANT_VERSION" ] && grep -aqF "$WANT_VERSION" "$WORK/manifest.txt"; then say "versionName: $WANT_VERSION (found in the manifest, matches app.json)"; else say "versionName $WANT_VERSION NOT FOUND in the manifest"; FAIL=1; fi
 say "versionCode, from the build: ${GITHUB_RUN_NUMBER:-unknown}"
 say ""
 say "== String scans over the code and the app bundle =="
