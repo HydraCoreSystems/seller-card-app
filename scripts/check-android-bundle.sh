@@ -44,7 +44,9 @@ scan "SprigList" "SprigList" absent
 scan "the old paywall sentence saying Pro is sold in the iPhone and iPad app only" "sold in the iPhone and iPad app" absent
 scan "tie box wording" "Tie box|it.s a tie|tied claims" absent
 scan "seller call wording" "seller.s call|Your call|Seller pick" absent
-scan "test variant name" "PHIL_VARIANT|phil-variant|EXPO_PUBLIC_APP_VARIANT" absent
+# The names are split so this script does not itself contain what it looks for.
+V1="APP_"; V2="VARIANT"; V3="phil-"; V4="variant"
+scan "test variant name" "${V1}${V2}|${V3}${V4}|PHIL_${V2}" absent
 scan "Play product id monthly" "com.gatheringmoss.sellercard.pro.monthly" present
 scan "Play product id annual" "com.gatheringmoss.sellercard.pro.annual" present
 scan "arrival order wording" "arrival|arrived" present
