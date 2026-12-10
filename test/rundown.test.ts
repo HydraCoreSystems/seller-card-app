@@ -130,8 +130,8 @@ describe('the Sales Record document', () => {
     expect(words).toContain(originLine());
   });
 
-  it('heads the record as a Grower Showcase, with the Commons Market heading only in the Commons format', () => {
-    expect(words).toContain('Grower Showcase, October 23, 2026');
+  it('heads the record as a Sale, with the Commons Market heading only in the Commons format', () => {
+    expect(words).toContain('Sale, October 23, 2026');
     expect(words).not.toContain('Commons');
     const commons = salesRecordHtml(buildRundown({ sale: { ...sale, formatId: 'commons' }, profile, report, records: [] }));
     expect(commons).toContain('Commons Market Sales Record, Phil Achleman');

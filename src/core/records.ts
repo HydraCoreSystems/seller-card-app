@@ -55,7 +55,7 @@ function csvCell(value: string): string {
 
 /** A plain spreadsheet file: date, plant, buyer, price, lot. */
 export function recordsToCsv(records: SaleRecord[]): string {
-  const rows = [['Date', 'Plant', 'Buyer', 'Price', 'Lot']];
+  const rows = [['Date', 'Item', 'Buyer', 'Price', 'Lot']];
   for (const r of searchRecords(records, '')) {
     rows.push([
       r.date,

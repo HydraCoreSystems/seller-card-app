@@ -20,7 +20,7 @@ export default function CheckoutScreen() {
   const [error, setError] = useState<string | null>(null);
   const [copied, copy] = useCopy();
 
-  if (!sale || !c || !store.profile) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale || !c || !store.profile) return <Screen><Note>This sale is gone.</Note></Screen>;
 
   const { room, rundown, deadline, name, match, rows, link } = c;
   const deadlineMs = deadline.state === 'none' ? null : deadline.ms;
@@ -51,7 +51,7 @@ export default function CheckoutScreen() {
       <H>Buyer contact deadline</H>
       <Note>
         {deadline.state === 'none'
-          ? 'No deadline yet. Add when the sale ends on the showcase screen, or close the showcase from the rundown.'
+          ? 'No deadline yet. Add when the sale ends on the sale screen, or close the sale from the rundown.'
           : deadline.state === 'open'
             ? `Winners have until ${formatDeadlineForSeller(deadline.ms, room)}. That’s about ${deadline.hoursLeft} ${deadline.hoursLeft === 1 ? 'hour' : 'hours'} from now.`
             : `The deadline passed ${formatDeadlineForSeller(deadline.ms, room)}.`}

@@ -66,7 +66,7 @@ export function applyWalk(base: Profile, values: WalkValues, o: { timeZone?: str
 
 /** An example sale for the last screen, built from the seller's own lines so they see their card. */
 export function previewSale(profile: Profile, formatId: FormatId, now = new Date()): Sale {
-  const plant: Plant = { id: 'preview', name: 'Hoya carnosa', noid: false, price: 20, kind: 'sale', photoUri: null, notes: 'Rooted, ready to pot', sold: false, createdAt: '' };
+  const plant: Plant = { id: 'preview', name: 'Blue Pyrex mixing bowl', noid: false, price: 20, kind: 'sale', photoUri: null, notes: 'Chip free, 8 inch', sold: false, createdAt: '' };
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   return {
     id: 'preview', formatId, kind: 'sale', opens: { day, time: '19:00' }, closes: null, closeCall: '',

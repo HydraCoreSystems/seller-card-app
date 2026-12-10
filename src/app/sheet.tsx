@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { readSaleSheet, saleSheet, sheetRowsFromBytes, sheetTitle, type SheetRead } from '../core/saleSheet';
+import { SHEET_SHAPE_HELP, readSaleSheet, saleSheet, sheetRowsFromBytes, sheetTitle, type SheetRead } from '../core/saleSheet';
 import { formatPrice, plantDisplayName } from '../core/text';
 import { SHEET_COPY as C, SHEET_FILE_NAME } from '../core/sheetCopy';
 import { holdSheetLots } from '../lib/pendingSheet';
@@ -33,7 +33,7 @@ export default function SheetScreen() {
       const bytes = await pickSheetBytes();
       if (bytes) setRead(readSaleSheet(sheetRowsFromBytes(bytes)));
     } catch {
-      setRead({ ok: false, error: 'The app couldn’t open that file. Save it from Sheets or Excel as an .xlsx or .csv file and try again.' });
+      setRead({ ok: false, error: `The app couldn’t open that file. Save it from Sheets or Excel as an .xlsx or .csv file and try again. ${SHEET_SHAPE_HELP}` });
     } finally {
       setBusy(false);
     }
@@ -43,7 +43,7 @@ export default function SheetScreen() {
   const problems = read?.ok ? read.problems : [];
   const footer = lots.length ? (
     <Button
-      title={problems.length ? `Build a showcase with the ${lots.length} good lots` : `Build a showcase with ${lots.length} lots`}
+      title={problems.length ? `Build a sale with the ${lots.length} good lots` : `Build a sale with ${lots.length} lots`}
       onPress={() => {
         holdSheetLots(lots);
         router.replace({ pathname: '/sale/new', params: { sheet: '1' } });
@@ -56,6 +56,7 @@ export default function SheetScreen() {
       {!read ? (
         <>
           <Note>{C.intro}</Note>
+          <Note>{C.template}</Note>
           <H>{C.stepsTitle}</H>
           {C.steps.map((t, i) => (
             <Note key={t}>{`${i + 1}. ${t}`}</Note>
@@ -86,14 +87,14 @@ export default function SheetScreen() {
             </Text>
           ))}
           <Text style={{ color: colors.warn, marginTop: 6 }}>
-            Fix them in the sheet and import it again, or build the showcase without them.
+            Fix them in the sheet and import it again, or build the sale without them.
           </Text>
         </View>
       ) : null}
 
       {read?.ok ? (
         <>
-          {read.claimsLeftOut ? <Note>Claimed by and Payment aren’t read in. A new showcase starts with no claims.</Note> : null}
+          {read.claimsLeftOut ? <Note>Claimed by and Payment aren’t read in. A new sale starts with no claims.</Note> : null}
           <H>{lots.length ? `${lots.length} lots, numbered as listed` : 'No lots in this sheet'}</H>
           {lots.map((l, i) => (
             <Panel key={l.row}>

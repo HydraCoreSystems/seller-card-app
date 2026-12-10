@@ -62,7 +62,7 @@ export default function ClaimsScreen() {
     return text ? { text, warn: !!h?.unpaidSales } : null;
   };
 
-  if (!sale) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale) return <Screen><Note>This sale is gone.</Note></Screen>;
   // Once read, the paste folds down to a few lines so the claims below stay in easy reach on a small
   // screen. Editing the paste opens it back up.
   const isRead = !!shown.trim() && shown === text;
@@ -202,7 +202,7 @@ export default function ClaimsScreen() {
         />
       ) : null}
       <Note>
-        Open your Grower Showcase post, copy all the comments, and paste them here. Claims come back in thread order, lot by lot.
+        Open your sale post, copy all the comments, and paste them here. Claims come back in thread order, lot by lot.
       </Note>
       <TextInput
         value={text}
@@ -292,7 +292,7 @@ export default function ClaimsScreen() {
 
   return (
     <Screen
-      footer={report ? <Button title="After the showcase" onPress={() => router.push(`/sale/${sale.id}/rundown`)} /> : undefined}
+      footer={report ? <Button title="After the sale" onPress={() => router.push(`/sale/${sale.id}/rundown`)} /> : undefined}
       panes={[thread, results]}
     />
   );

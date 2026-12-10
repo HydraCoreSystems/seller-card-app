@@ -103,7 +103,7 @@ export function seasonCsv(records: SaleRecord[], sales: Sale[], year: string, fa
   const total = seasonTotals(records, sales, 'season', fallbackShipping).find((s) => s.key === year) ?? empty();
   const row = (label: string, t: Totals) => [label, String(t.plants), money(t.gross), money(t.shipping), money(t.gross + t.shipping), money(t.unpaid)];
   const rows = [
-    ['Period', 'Plants sold', 'Gross taken', 'Shipping collected', 'Taken with shipping', 'Unpaid outstanding'],
+    ['Period', 'Items sold', 'Gross taken', 'Shipping collected', 'Taken with shipping', 'Unpaid outstanding'],
     ...months.map((m) => row(m.label, m)),
     row(`${year} total`, total),
   ];

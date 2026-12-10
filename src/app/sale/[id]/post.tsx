@@ -27,7 +27,7 @@ export default function PostScreen() {
     if (sale && reachedEnd && !sale.postedAt) saveSale({ ...sale, postedAt: today });
   }, [sale, reachedEnd, saveSale, today]);
 
-  if (!sale || !store.profile) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale || !store.profile) return <Screen><Note>This sale is gone.</Note></Screen>;
   const profile = store.profile;
   const total = sale.lots.length;
   const side = regular && total > 0;
@@ -49,7 +49,7 @@ export default function PostScreen() {
   const announcement = (
     <>
       {side ? <H>Announcement</H> : null}
-      <Note>Start the Grower Showcase post with this. Then go lot by lot.</Note>
+      <Note>Start the sale post with this. Then go lot by lot.</Note>
       <CardText text={announcementFor(store.profile, sale, store.pro)} copyKey="announcement" label="Copy announcement" />
       <CardImageButton text={announcementFor(store.profile, sale, store.pro)} profile={profile} formatId={sale.formatId} />
     </>
@@ -58,7 +58,7 @@ export default function PostScreen() {
   const lotCard = lot ? (
     <>
       {side ? <H>{`Lot ${lot.number} of ${total}`}</H> : null}
-      <Note>Comment on your Grower Showcase post: attach the photo, paste the Market Listing.</Note>
+      <Note>Comment on your sale post: attach the photo, paste the listing.</Note>
       {photosOf(lot).length > 1 ? <Note>Photo 1 goes with the listing. Post the others as replies under it.</Note> : null}
       <StampedPhotos uris={photosOf(lot)} profile={profile} />
       <CardText text={listingFor(store.profile, sale, lot)} copyKey={`lot${lot.number}`} />
@@ -72,7 +72,7 @@ export default function PostScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: side ? 'Post the showcase' : lot ? `Lot ${lot.number} of ${total}` : 'Announcement' }} />
+      <Stack.Screen options={{ title: side ? 'Post the sale' : lot ? `Lot ${lot.number} of ${total}` : 'Announcement' }} />
       {side && lotCard ? <Screen footer={nav} panes={[announcement, lotCard]} /> : <Screen footer={nav}>{lotCard ?? announcement}</Screen>}
     </>
   );

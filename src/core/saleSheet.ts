@@ -1,11 +1,11 @@
 /**
- * The Sale Sheet: one document that carries a Grower Showcase to a computer and back. The seller
+ * The Sale Sheet: one document that carries a sale to a computer and back. The seller
  * profile sits at the top, then one row per lot under fixed headings. The same shape goes out and
  * comes back in; the columns never change. Pictures don't travel in it, and it says so.
  */
 import { marketLabelOf } from './marketTime';
 import { strFromU8 } from 'fflate';
-import { originLine, SHOWCASE } from './brand';
+import { originLine, showcaseWord } from './brand';
 import { COMMONS_MARKET, VERIFIED_GROWER, growerNumber } from './formats/commons';
 import { shippingLine } from './formats/parts';
 import { formatDay, parsePrice } from './text';
@@ -14,14 +14,30 @@ import type { RundownLot } from './rundown';
 import type { FormatId, Plant, Profile, Sale } from './types';
 import { isZip, readXlsx, type CellValue, type SheetLayout } from './xlsx';
 
-export const SHEET_COLUMNS = ['Lot', 'Plant name', 'NOID', 'Price or opening price', 'Description', 'Claimed by', 'Payment'] as const;
+/** The columns of a general Sale Sheet. Anyone selling anything fills these in. */
+export const SHEET_COLUMNS = ['Lot', 'Item name', 'Price or opening price', 'Description', 'Claimed by', 'Payment'] as const;
+/** The Commons sheet keeps its plant words and its NOID column. */
+export const COMMONS_SHEET_COLUMNS = ['Lot', 'Plant name', 'NOID', 'Price or opening price', 'Description', 'Claimed by', 'Payment'] as const;
+
+export const sheetColumns = (formatId: FormatId): readonly string[] => (formatId === 'commons' ? COMMONS_SHEET_COLUMNS : SHEET_COLUMNS);
+
+/** Other headings a seller's own spreadsheet may use for each column. Compared with case and spacing ignored. */
+const NAME_HEADINGS = ['item name', 'plant name', 'name', 'item', 'title', 'product', 'product name', 'listing'];
+const PRICE_HEADINGS = ['price or opening price', 'price', 'opening price', 'starting price', 'amount', 'cost'];
+const DESC_HEADINGS = ['description', 'details', 'notes', 'note'];
+
+/** The exact words shown when a file can't be read, so the seller knows what to change. */
+export const SHEET_SHAPE_HELP =
+  'The sheet needs a row of headings with at least Item name and Price. Description is optional. Use one lot per row under them. Tap Get a blank Sale Sheet for one that is ready to fill in.';
 
 export const NO_PICTURES = 'Pictures don’t travel in this sheet. After you import it, each lot waits for its photo on the phone.';
 export const HOW_TO_FILL =
+  'Type one lot per row under the headings, in the order you’ll post them. The app numbers the lots as listed.';
+export const HOW_TO_FILL_COMMONS =
   'Type one lot per row under the headings, in the order you’ll post them. Put Yes under NOID when the name isn’t confirmed. The app numbers the lots as listed.';
 
 export function sheetTitle(formatId: FormatId): string {
-  return `${formatId === 'commons' ? COMMONS_MARKET : SHOWCASE} Sale Sheet`;
+  return formatId === 'commons' ? `${COMMONS_MARKET} Sale Sheet` : 'Sale Sheet';
 }
 
 /** How a lot stood after the showcase ran: who has it and whether they've paid. */
@@ -40,7 +56,7 @@ export function saleSheet(profile: Profile, sale: Sale | null, state: Map<number
   const formatId = sale?.formatId ?? profile.defaultFormat;
   const number = formatId === 'commons' ? growerNumber(profile, formatId) : profile.sellerNumber.trim();
   const showcase = sale
-    ? `${SHOWCASE}${sale.kind === 'auction' ? ' auction' : ''}${sale.opens ? `, ${formatDay(sale.opens.day)}` : ''}`
+    ? `${showcaseWord(formatId)}${sale.kind === 'auction' ? ' auction' : ''}${sale.opens ? `, ${formatDay(sale.opens.day)}` : ''}`
     : null;
   const about: [string, string | null][] = [
     ['Seller', profile.sellerName.trim()],
@@ -48,25 +64,26 @@ export function saleSheet(profile: Profile, sale: Sale | null, state: Map<number
     ['Shipping', shippingLine(profile)?.replace(/^Shipping: /, '') ?? null],
     ['Payment', profile.payment.trim() || null],
     ['Time zone', marketLabelOf(profile)],
-    ['Showcase', showcase],
+    [formatId === 'commons' ? 'Showcase' : 'Sale', showcase],
   ];
   const top: CellValue[][] = [
     [sheetTitle(formatId)],
     [originLine()],
     [NO_PICTURES],
-    [HOW_TO_FILL],
+    [formatId === 'commons' ? HOW_TO_FILL_COMMONS : HOW_TO_FILL],
     [],
     ...about.filter(([, v]) => v).map(([k, v]) => [k, v]),
     [],
   ];
   const lots: CellValue[][] = (sale?.lots ?? []).map((l) => {
     const s = state.get(l.number);
-    return [l.number, l.name, l.noid ? 'Yes' : 'No', l.price, l.description, s?.claimedBy ?? null, s?.payment ?? null];
+    return formatId === 'commons'
+      ? [l.number, l.name, l.noid ? 'Yes' : 'No', l.price, l.description, s?.claimedBy ?? null, s?.payment ?? null]
+      : [l.number, l.name, l.price, l.description, s?.claimedBy ?? null, s?.payment ?? null];
   });
-  return {
-    rows: [...top, [...SHEET_COLUMNS], ...lots],
-    layout: { widths: [6, 34, 7, 14, 50, 22, 12], boldRows: [0, top.length], wrapCols: [4] },
-  };
+  return formatId === 'commons'
+    ? { rows: [...top, [...COMMONS_SHEET_COLUMNS], ...lots], layout: { widths: [6, 34, 7, 14, 50, 22, 12], boldRows: [0, top.length], wrapCols: [4] } }
+    : { rows: [...top, [...SHEET_COLUMNS], ...lots], layout: { widths: [6, 34, 14, 50, 22, 12], boldRows: [0, top.length], wrapCols: [3] } };
 }
 
 export interface SheetLot {
@@ -92,15 +109,18 @@ const NO = new Set(['', 'no', 'n', 'false']);
 
 /** Reads a filled sheet: every lot row in order, and every row that can't be read, by row number. */
 export function readSaleSheet(rows: string[][]): SheetRead {
-  const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
-  const headerAt = rows.findIndex((r) => r.some((c) => norm(c) === 'plant name'));
+  const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const findCol = (header: string[], names: string[]) => header.findIndex((h) => names.includes(h));
+  const headerAt = rows.findIndex((r) => {
+    const h = r.map(norm);
+    return findCol(h, NAME_HEADINGS) >= 0 && findCol(h, PRICE_HEADINGS) >= 0;
+  });
   if (headerAt < 0) {
-    return { ok: false, error: 'This doesn’t look like a Sale Sheet. There’s no Plant name heading. Export a blank Sale Sheet to see the shape.' };
+    return { ok: false, error: `This doesn’t look like a Sale Sheet. ${SHEET_SHAPE_HELP}` };
   }
   const header = rows[headerAt].map(norm);
-  const col = (name: (typeof SHEET_COLUMNS)[number]) => header.indexOf(name.toLowerCase());
   const [nameCol, noidCol, priceCol, descCol, claimCol, payCol] = [
-    col('Plant name'), col('NOID'), col('Price or opening price'), col('Description'), col('Claimed by'), col('Payment'),
+    findCol(header, NAME_HEADINGS), header.indexOf('noid'), findCol(header, PRICE_HEADINGS), findCol(header, DESC_HEADINGS), header.indexOf('claimed by'), header.indexOf('payment'),
   ];
   const cell = (r: string[], c: number) => (c >= 0 ? (r[c] ?? '').trim() : '');
 
@@ -117,15 +137,16 @@ export function readSaleSheet(rows: string[][]): SheetRead {
 
     const flags: string[] = [];
     let noid = false;
-    if (YES.has(noidText.toLowerCase())) noid = true;
+    if (noidCol < 0) noid = false;
+    else if (YES.has(noidText.toLowerCase())) noid = true;
     else if (!NO.has(noidText.toLowerCase())) flags.push(`NOID says “${noidText}”. Put Yes or No.`);
     // "Hoya NOID" typed into the name means the same as Yes under NOID.
-    const typedNoid = /^(.*?)\s*\bNOID\b.*$/i.exec(name);
+    const typedNoid = noidCol >= 0 ? /^(.*?)\s*\bNOID\b.*$/i.exec(name) : null;
     if (typedNoid) {
       noid = true;
       name = typedNoid[1].trim();
     }
-    if (!name && !noid) flags.push('There’s no plant name. Put Yes under NOID if the name isn’t confirmed.');
+    if (!name && !noid) flags.push(noidCol >= 0 ? 'There’s no name. Put Yes under NOID if the name isn’t confirmed.' : 'There’s no item name.');
     let price: number | null = null;
     if (priceText) {
       const p = parsePrice(priceText);
@@ -169,7 +190,7 @@ export function sheetState(lots: RundownLot[], closed: boolean): Map<number, She
 export function parseCsv(text: string): string[][] {
   const src = text.replace(/^﻿/, '');
   // Excel in some countries saves with semicolons; go by whichever the heading line uses.
-  const headingLine = src.split(/\r?\n/).find((l) => /plant name/i.test(l)) ?? src.split(/\r?\n/)[0];
+  const headingLine = src.split(/\r?\n/).find((l) => /(item|plant) name|price/i.test(l)) ?? src.split(/\r?\n/)[0];
   const sep = (headingLine.match(/;/g)?.length ?? 0) > (headingLine.match(/,/g)?.length ?? 0) ? ';' : ',';
   const rows: string[][] = [];
   let row: string[] = [];

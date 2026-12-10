@@ -22,7 +22,7 @@ export default function MoneyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const sale = useSale(id);
-  if (!sale) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale) return <Screen><Note>This sale is gone.</Note></Screen>;
 
   if (!store.pro) {
     return (
@@ -46,7 +46,7 @@ export default function MoneyScreen() {
     <Screen footer={<Button title="Done" onPress={() => router.back()} />}>
       <H>What you kept</H>
       {!m.lots.length ? (
-        <Note>Nothing to add up yet. Close the showcase from the rundown first.</Note>
+        <Note>Nothing to add up yet. Close the sale from the rundown first.</Note>
       ) : (
         <>
           <Panel>
@@ -61,7 +61,7 @@ export default function MoneyScreen() {
             {m.waiting ? <Text style={{ color: colors.warn }}>{dollars(m.waiting)} of it is still waiting to be paid.</Text> : null}
           </Panel>
 
-          <H>Plant costs</H>
+          <H>Item costs</H>
           {m.lots.map((l) => (
             <View key={`${l.number}${l.buyer}`}>
               {l.plantId ? (
@@ -71,13 +71,13 @@ export default function MoneyScreen() {
                   onValue={(n) => setCost(l.plantId!, n)}
                 />
               ) : (
-                <Note>{`Lot ${l.number}, ${l.name}, ${dollars(l.price)}: this plant is no longer on your list, so there is no cost to enter.`}</Note>
+                <Note>{`Lot ${l.number}, ${l.name}, ${dollars(l.price)}: this item is no longer on your list, so there is no cost to enter.`}</Note>
               )}
             </View>
           ))}
           <Note>{COST_HINT}</Note>
 
-          <H>Other costs for this showcase</H>
+          <H>Other costs for this sale</H>
           <CostBox label="What shipping cost you" value={sale.shippingCost} onValue={(n) => store.saveSale({ ...sale, shippingCost: n })} hint="The postage you paid, all together." />
           <CostBox label="Anything else" value={sale.otherCosts} onValue={(n) => store.saveSale({ ...sale, otherCosts: n })} hint="Boxes, fees, anything you want counted. One amount." />
           <Note>{COSTS_BLANK}</Note>

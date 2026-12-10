@@ -67,7 +67,7 @@ describe('the season file', () => {
   it('lists the season month by month with the total last', () => {
     expect(seasonCsv(records, sales, '2026', null)).toBe(
       [
-        'Period,Plants sold,Gross taken,Shipping collected,Taken with shipping,Unpaid outstanding',
+        'Period,Items sold,Gross taken,Shipping collected,Taken with shipping,Unpaid outstanding',
         'September 2026,1,50.00,10.00,60.00,0.00',
         'October 2026,6,90.00,16.00,106.00,30.00',
         '2026 total,7,140.00,26.00,166.00,30.00',

@@ -78,7 +78,7 @@ describe('the backup file', () => {
   it('knows when there is data worth protecting, and says what a backup holds', () => {
     expect(hasData(EMPTY_BACKUP_DATA)).toBe(false);
     expect(hasData(data())).toBe(true);
-    expect(summary(packBackup(data(), { revision: 1, now: 0 }))).toBe('2 plants, 1 showcase, 0 sale records');
+    expect(summary(packBackup(data(), { revision: 1, now: 0 }))).toBe('2 items, 1 sale, 0 sale records');
   });
 });
 

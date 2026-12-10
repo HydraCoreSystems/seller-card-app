@@ -1,3 +1,4 @@
+import { showcaseWord } from '../../../core/brand';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -28,7 +29,7 @@ export default function SaleScreen() {
   const sale = useSale(id);
   const [saving, setSaving] = useState<string | null>(null);
 
-  if (!sale || !store.profile) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale || !store.profile) return <Screen><Note>This sale is gone.</Note></Screen>;
   const profile = store.profile;
   const announcement = announcementFor(store.profile, sale, store.pro);
   // Who is first in line on each lot, so a seller mid sale sees it on the lot itself.
@@ -51,7 +52,7 @@ export default function SaleScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: `${sale.kind === 'auction' ? 'Grower Showcase auction' : 'Grower Showcase'}, ${sale.lots.length} lots` }} />
+      <Stack.Screen options={{ title: `${sale.kind === 'auction' ? `${showcaseWord(sale.formatId)} auction` : showcaseWord(sale.formatId)}, ${sale.lots.length} lots` }} />
       <Screen
         footer={
           <Row>
@@ -179,7 +180,7 @@ export default function SaleScreen() {
         ) : null}
         <Button
           kind="danger"
-          title="Delete this showcase"
+          title="Delete this sale"
           onPress={() => {
             store.deleteSale(sale.id);
             router.back();

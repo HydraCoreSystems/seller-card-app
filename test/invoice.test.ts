@@ -26,7 +26,7 @@ describe('invoice', () => {
     expect(c.buyer).toBe('Ann <B> Lee');
     expect(c.lots).toEqual([{ text: 'Lot 1, Hoya kerrii', price: '$20' }, { text: 'Lot 3, Pothos', price: '$15' }]);
     expect(c.totals).toEqual([
-      { label: 'Plants', value: '$35' },
+      { label: 'Items', value: '$35' },
       { label: 'Shipping', value: '$8' },
       { label: 'Total', value: '$43', strong: true },
     ]);
@@ -34,9 +34,9 @@ describe('invoice', () => {
   });
 
   it('handles pickup, unset tiered shipping and a paid buyer', () => {
-    expect(invoiceContent(row({ pickup: true, shippingCharge: 0, totalOwed: 35 }), room, 'd').totals.map((t) => t.label)).toEqual(['Plants', 'Local pickup', 'Total']);
+    expect(invoiceContent(row({ pickup: true, shippingCharge: 0, totalOwed: 35 }), room, 'd').totals.map((t) => t.label)).toEqual(['Items', 'Local pickup', 'Total']);
     const tiered = invoiceContent(row({ shippingCharge: null, totalKnown: false, shippingNote: 'By weight', totalOwed: 35 }), room, 'd');
-    expect(tiered.totals).toEqual([{ label: 'Plants', value: '$35' }, { label: 'Shipping', value: 'By weight' }]);
+    expect(tiered.totals).toEqual([{ label: 'Items', value: '$35' }, { label: 'Shipping', value: 'By weight' }]);
     const paid = invoiceContent(row({ paid: true }), room, 'd');
     expect(paid.payLines).toEqual([]);
     expect(invoiceHtml(row({ paid: true }), room, '2026-11-01')).toContain('Paid. Thank you!');

@@ -1,6 +1,7 @@
 import { Image, Text, View } from 'react-native';
 import { formatPrice, parsePrice } from '../core/text';
 import { pickPhoto } from '../lib/photos';
+import { useStore } from '../lib/store';
 import { Button, Choice, Field, Row, colors } from './kit';
 import { ViewablePhoto } from './PhotoViewer';
 
@@ -33,15 +34,17 @@ export function PlantFields({
   onChange: (d: PlantDraft) => void;
   priceLabel?: string;
   descriptionLabel?: string;
-  /** A quiet line under the price: what this plant name last sold for. */
+  /** A quiet line under the price: what this name last sold for. */
   memory?: string | null;
 }) {
   const set = <K extends keyof PlantDraft>(k: K, v: PlantDraft[K]) => onChange({ ...draft, [k]: v });
+  // Plant words and the NOID choice belong to The Commons format. Everyone else sells items.
+  const plantWords = useStore().profile?.defaultFormat === 'commons';
   const badPrice = draft.priceText.trim() !== '' && parsePrice(draft.priceText) === null;
 
   const takePhoto = async (source: 'camera' | 'library') => {
     const uri = await pickPhoto(source);
-    // A plant holds one photo, and a new one replaces it.
+    // An item holds one photo, and a new one replaces it.
     if (uri) set('photoUris', [uri]);
   };
 
@@ -54,7 +57,7 @@ export function PlantFields({
               source={{ uri }}
               style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: colors.mossTint }}
               resizeMode="cover"
-              accessibilityLabel="Plant photo. Tap to view full size."
+              accessibilityLabel="Item photo. Tap to view full size."
             />
           </ViewablePhoto>
         </View>
@@ -64,21 +67,23 @@ export function PlantFields({
         <Button kind="secondary" title="Choose photo" onPress={() => takePhoto('library')} style={{ flex: 1 }} />
       </Row>
       <Field
-        label="Plant name"
+        label={plantWords ? 'Plant name' : 'Item name'}
         value={draft.name}
         onChangeText={(v) => set('name', v)}
-        placeholder={draft.noid ? 'Hoya, or leave blank' : 'Hoya carnosa Krimson Queen'}
+        placeholder={plantWords ? (draft.noid ? 'Hoya, or leave blank' : 'Hoya carnosa Krimson Queen') : 'Blue Pyrex mixing bowl'}
         autoCapitalize="words"
       />
-      <Choice
-        label="Is the name confirmed?"
-        value={draft.noid ? 'noid' : 'named'}
-        options={[
-          { value: 'named', label: 'Yes' },
-          { value: 'noid', label: 'No, it’s a NOID' },
-        ]}
-        onChange={(v) => set('noid', v === 'noid')}
-      />
+      {plantWords || draft.noid ? (
+        <Choice
+          label="Is the name confirmed?"
+          value={draft.noid ? 'noid' : 'named'}
+          options={[
+            { value: 'named', label: 'Yes' },
+            { value: 'noid', label: 'No, it’s a NOID' },
+          ]}
+          onChange={(v) => set('noid', v === 'noid')}
+        />
+      ) : null}
       <Field
         label={priceLabel}
         value={draft.priceText}
@@ -92,7 +97,7 @@ export function PlantFields({
         label={descriptionLabel}
         value={draft.description}
         onChangeText={(v) => set('description', v)}
-        placeholder="Rooted, 6 leaves, new growth"
+        placeholder={plantWords ? 'Rooted, 6 leaves, new growth' : 'Chip free, 8 inch, from the 1960s'}
         multiline
       />
     </View>

@@ -23,7 +23,7 @@ export default function PackingScreen() {
   useKeepAwake();
   const big = useSizeClass() === 'regular';
 
-  if (!sale || !c) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale || !c) return <Screen><Note>This sale is gone.</Note></Screen>;
   if (!store.pro) return <Screen><ProExplainer /></Screen>;
 
   const { rows, room, rundown } = c;
@@ -103,7 +103,7 @@ function PackCard({ row, saleId, big }: { row: CheckoutRow; saleId: string; big?
   const [tracking, setTracking] = useState(row.tracking);
   const [weight, setWeight] = useState(row.weightOz === null ? '' : String(row.weightOz));
   const address = row.response ? addressLines(row.response) : [];
-  const message = shippedMessage({ buyer: row.buyer, lots: row.lots, tracking: tracking.trim() });
+  const message = shippedMessage({ buyer: row.buyer, lots: row.lots, tracking: tracking.trim() }, store.sales.find((s) => s.id === saleId)?.formatId);
 
   return (
     <Panel>

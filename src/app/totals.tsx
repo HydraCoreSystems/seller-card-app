@@ -52,9 +52,9 @@ export default function TotalsScreen() {
           <Button kind="secondary" title="See Skrybix Pro" onPress={() => router.push('/paywall')} />
         </Panel>
       )}
-      {!records.length ? <Note>Nothing sold yet. Totals fill in as your showcases close.</Note> : null}
+      {!records.length ? <Note>Nothing sold yet. Totals fill in as your sales close.</Note> : null}
       {hasUncountedShipping(records, sales) ? (
-        <Note>Showcases with tiered shipping don’t add to shipping collected, since the app can’t know what each buyer paid.</Note>
+        <Note>Sales with tiered shipping don’t add to shipping collected, since the app can’t know what each buyer paid.</Note>
       ) : null}
       <Note>The export is your season month by month with a total at the bottom, ready for a tax preparer or a spreadsheet.</Note>
     </Screen>
@@ -63,7 +63,7 @@ export default function TotalsScreen() {
 
 function PeriodPanel({ period, money, big, onExport }: { period: PeriodTotals; money?: PeriodMoney; big?: boolean; onExport?: () => void }) {
   const figures: [string, string][] = [
-    ['Plants sold', String(period.plants)],
+    ['Items sold', String(period.plants)],
     ['Gross taken', formatPrice(period.gross) || '$0'],
     ['Shipping collected', formatPrice(period.shipping) || '$0'],
     ['Unpaid', formatPrice(period.unpaid) || '$0'],

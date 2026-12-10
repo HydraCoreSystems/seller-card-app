@@ -8,11 +8,20 @@ export const appName = (): string => APP_NAME;
 /** The origin line. Always present on every card and every stamped photo. */
 export const originLine = (): string => `Made with ${appName()} by ${MAKER_NAME}`;
 
-// The room's words, built into every template so a seller sounds like the room without
-// choosing them. A sale event is a Grower Showcase; a post for a plant is a Market Listing.
-// The Commons only terms live in formats/commons.ts.
-export const SHOWCASE = 'Grower Showcase';
-export const MARKET_LISTING = 'Market Listing';
+// The words for anyone selling: a sale event is a Sale, and a post for one item is a Listing.
+export const SHOWCASE = 'Sale';
+export const MARKET_LISTING = 'Listing';
+
+// The Commons room has its own words for the same two things. Only the Commons format uses them.
+export const COMMONS_SHOWCASE = 'Grower Showcase';
+export const COMMONS_LISTING = 'Market Listing';
+
+/** What one thing for sale is called: plain item for everyone, plant inside the Commons format. */
+export const itemWords = (formatId?: string | null): { one: string; many: string; Many: string } =>
+  formatId === 'commons' ? { one: 'plant', many: 'plants', Many: 'Plants' } : { one: 'item', many: 'items', Many: 'Items' };
+
+/** What a sale is called in this format: the Commons room's word, or plain Sale for everyone else. */
+export const showcaseWord = (formatId?: string | null): string => (formatId === 'commons' ? COMMONS_SHOWCASE : SHOWCASE);
 
 /** The Feature Suggestions form. Suggestions go to the team for the weekly read. Its own title still says SprigList, and the link stays exactly as it is. */
 export const SUGGESTIONS_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeqyTCBVGbXSpM6xs7R93fhsWX29JUXmnaTcKU3zAJbwRqD-A/viewform';

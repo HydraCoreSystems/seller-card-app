@@ -43,7 +43,7 @@ export function checklistStages(sale: Sale, records: SaleRecord[], pro: boolean)
   const lotsReady = sale.lots.length > 0 && sale.lots.every((l) => l.price !== null && l.name.trim() !== '');
   const thread = !!sale.claimText?.trim();
   const stages: Stage[] = [
-    { id: 'plants', to: 'lot', line: 'Add your plants, each with a name and a price.', button: 'Add a lot', done: lotsReady },
+    { id: 'plants', to: 'lot', line: 'Add your items, each with a name and a price.', button: 'Add a lot', done: lotsReady },
     { id: 'post', to: 'post', line: 'Post the announcement, then each lot, in your Facebook group.', button: 'Post the sale', done: !!sale.postedAt || thread },
     { id: 'thread', to: 'claims', line: 'When the sale ends, copy the comments and paste them in.', button: 'Paste the thread', done: thread },
     { id: 'winners', to: 'claims', line: 'Check who won each lot and mark it sold.', button: 'Open the claims', done: mine.length > 0 },

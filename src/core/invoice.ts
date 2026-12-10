@@ -35,7 +35,7 @@ export function invoiceContent(row: CheckoutRow, room: Profile, day: string): In
     (locationLine(room) ?? '').replace(/^Location:\s*/, ''),
   ].filter(Boolean);
 
-  const totals: InvoiceContent['totals'] = [{ label: 'Plants', value: usd(row.plantsTotal) }];
+  const totals: InvoiceContent['totals'] = [{ label: 'Items', value: usd(row.plantsTotal) }];
   if (row.pickup) {
     totals.push({ label: 'Local pickup', value: 'No shipping' }, { label: 'Total', value: usd(row.totalOwed), strong: true });
   } else if (row.totalKnown) {

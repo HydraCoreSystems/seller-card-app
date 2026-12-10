@@ -53,5 +53,5 @@ export const HAND_COPY = {
   add: 'Add claim',
   addNext: 'Add as next',
   added: (name: string, lot: number, next: boolean) => (next ? `${name} is next in line on Lot ${lot}.` : `${name} claimed Lot ${lot}.`),
-  needLots: 'Add a lot to this showcase first, then claims can go on it.',
+  needLots: 'Add a lot to this sale first, then claims can go on it.',
 } as const;

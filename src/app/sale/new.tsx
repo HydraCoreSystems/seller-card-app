@@ -105,11 +105,11 @@ export default function NewSale() {
         value={crossListing}
         onChangeText={setCrossListing}
         placeholder="Leave blank if this is the only place"
-        hint="Any other room or site where these plants are up."
+        hint="Any other group or site where these items are up."
       />
       {noPrice ? (
         <Note tone="warn">
-          {noPrice} of the plants {noPrice === 1 ? 'has' : 'have'} no price yet. You can add it on the lot later.
+          {noPrice} of the items {noPrice === 1 ? 'has' : 'have'} no price yet. You can add it on the lot later.
         </Note>
       ) : null}
     </Screen>

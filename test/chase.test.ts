@@ -39,15 +39,15 @@ describe('the payment reminder', () => {
   it('lists the buyer’s lots, adds flat shipping, and fills in payment and the deadline', () => {
     const text = reminderMessage(jo, profile, r0.day, payBy);
     const lines = text.split('\n');
-    expect(lines[0]).toBe('Hi Jo! A friendly reminder about your lots from my Grower Showcase on Friday, October 23.');
+    expect(lines[0]).toBe('Hi Jo! A friendly reminder about your lots from my sale on Friday, October 23.');
     expect(lines.filter((l) => l.startsWith('Lot '))).toHaveLength(7);
-    expect(text).toContain('Plants: $105\nShipping: $8\nTotal: $113');
+    expect(text).toContain('Items: $105\nShipping: $8\nTotal: $113');
     expect(text).toContain('Payment: Venmo @phil\nPlease send it by Saturday, October 24 at 7:00 PM Eastern.\nThank you!');
   });
 
   it('carries shipping as written when it isn’t one flat amount', () => {
     const text = reminderMessage(jo, { ...profile, shipping: '$8 first plant, $2 each after' }, r0.day, null);
-    expect(text).toContain('Plants: $105\nShipping: $8 first plant, $2 each after\n');
+    expect(text).toContain('Items: $105\nShipping: $8 first plant, $2 each after\n');
     expect(text).not.toContain('Total:');
     expect(text).not.toContain('Please send it by');
   });

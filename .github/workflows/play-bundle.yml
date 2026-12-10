@@ -74,9 +74,18 @@ jobs:
           jarsigner -verify "out/seller-card-app-${GITHUB_RUN_NUMBER}.aab"
           rm -f upload.jks "out/seller-card-app-${GITHUB_RUN_NUMBER}-unsigned.aab"
           ls -la out
+      - name: Check the finished bundle
+        # Package, signature, permissions and string scans over the real signed bundle. The result is kept next to it.
+        run: |
+          set +e
+          scripts/check-android-bundle.sh "out/seller-card-app-${GITHUB_RUN_NUMBER}.aab" | tee "out/seller-card-app-${GITHUB_RUN_NUMBER}.check.txt"
+          echo "CHECK_STATUS=${PIPESTATUS[0]}" >> "$GITHUB_ENV"
+          exit 0
       - name: Put the bundle on the play-bundle release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view play-bundle >/dev/null 2>&1 || gh release create play-bundle --prerelease --title "Play bundle (signed)" --notes "Signed .aab for the closed test track, ready to upload to the Play Console."
-          gh release upload play-bundle out/*.aab --clobber
+          gh release upload play-bundle out/*.aab out/*.check.txt --clobber
+      - name: Fail the run when the check is not clear
+        run: test "$CHECK_STATUS" = 0

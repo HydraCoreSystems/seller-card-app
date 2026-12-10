@@ -81,12 +81,12 @@ export default function PlantScreen() {
       <>
         <Stack.Screen options={{ title: 'Card' }} />
         <Screen
-          footer={<Button kind="secondary" title="Edit plant" onPress={() => setEditing(true)} />}
+          footer={<Button kind="secondary" title="Edit item" onPress={() => setEditing(true)} />}
         >
           <CardText text={card} copyKey="single" />
           <CardImageButton text={card} profile={store.profile} formatId={store.profile.defaultFormat} />
           <StampedPhotos uris={photosOf(existing)} profile={room} />
-          <Note>This is a card for posting one plant on its own, in the {format.name} format. For several plants at once, start a New showcase from your plant list.</Note>
+          <Note>This is a card for posting one item on its own, in the {format.name} format. For several items at once, start a New sale from your item list.</Note>
         </Screen>
       </>
     );
@@ -94,7 +94,7 @@ export default function PlantScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: isNew ? 'Add plant' : 'Edit plant' }} />
+      <Stack.Screen options={{ title: isNew ? 'Add item' : 'Edit item' }} />
       <Screen
         footer={<Button title={isNew ? 'Save and make card' : 'Save'} disabled={!canSave} onPress={save} />}
       >
@@ -129,7 +129,7 @@ export default function PlantScreen() {
             />
             <Button
               kind="danger"
-              title="Remove plant"
+              title="Remove item"
               onPress={() => {
                 photosOf(existing).forEach(dropPhoto);
                 store.deletePlant(existing.id);

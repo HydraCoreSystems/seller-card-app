@@ -2,7 +2,8 @@
 export const SHEET_FILE_NAME = 'Sale_Sheet_blank.xlsx';
 
 export const SHEET_COPY = {
-  intro: 'Type a whole showcase at a keyboard. Fill in a blank Sale Sheet with Google Sheets or Excel, one lot per row. Then bring it back here and the app builds the lots in order.',
+  intro: 'Type a whole sale at a keyboard. Fill in a blank Sale Sheet with Google Sheets or Excel, one lot per row. Then bring it back here and the app builds the lots in order.',
+  template: 'The app makes the blank Sale Sheet for you, so you do not need a file of your own. Already keep a spreadsheet? It loads too, if it has a row of headings that includes Item name and Price. Save it as an .xlsx or .csv file.',
   stepsTitle: 'How to get it',
   steps: [
     'Tap Get a blank Sale Sheet.',

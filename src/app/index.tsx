@@ -1,3 +1,4 @@
+import { showcaseWord } from '../core/brand';
 import { googleReady } from '../lib/googleAuth';
 import { Grid } from '../ui/layout';
 import { Link, Stack, router } from 'expo-router';
@@ -52,7 +53,7 @@ export default function Home() {
   const footer = picking ? (
     <View style={{ gap: 8 }}>
       <Button
-        title={picked.length ? `Build a showcase with ${picked.length} plant${picked.length === 1 ? '' : 's'}` : 'Pick plants for the showcase'}
+        title={picked.length ? `Build a sale with ${picked.length} item${picked.length === 1 ? '' : 's'}` : 'Pick items for the sale'}
         disabled={!picked.length}
         onPress={() => {
           router.push({ pathname: '/sale/new', params: { plants: picked.join(',') } });
@@ -62,17 +63,17 @@ export default function Home() {
       />
       <Row style={{ justifyContent: 'space-between' }}>
         <Button kind="quiet" title="Pick all for sale" onPress={() => setPicked(available.map((p) => p.id))} />
-        <Button kind="quiet" title="Start with no plants" onPress={() => { setPicking(false); setPicked([]); router.push('/sale/new'); }} />
+        <Button kind="quiet" title="Start with no items" onPress={() => { setPicking(false); setPicked([]); router.push('/sale/new'); }} />
         <Button kind="quiet" title="Use a Sale Sheet" onPress={() => { setPicking(false); setPicked([]); router.push('/sheet'); }} />
         <Button kind="quiet" title="Cancel" onPress={() => { setPicking(false); setPicked([]); }} />
       </Row>
     </View>
   ) : (
     <Row>
-      <Button title="Add plant" onPress={() => router.push('/plant/new')} style={{ flex: 1 }} disabled={!profile} />
+      <Button title="Add item" onPress={() => router.push('/plant/new')} style={{ flex: 1 }} disabled={!profile} />
       <Button
         kind="secondary"
-        title="New showcase"
+        title="New sale"
         onPress={() => setPicking(true)}
         style={{ flex: 1 }}
         disabled={!profile}
@@ -125,7 +126,7 @@ export default function Home() {
             <Button title="Set up my profile" onPress={() => router.push('/profile')} />
             {resume ? <Button kind="secondary" title={resume} onPress={() => router.push('/setup')} /> : null}
             {googleReady() ? <Button kind="quiet" title="Restore from my Google Drive" onPress={() => router.push('/backup')} /> : null}
-            <Button kind="quiet" title="Look around a sample showcase first" onPress={store.openSample} />
+            <Button kind="quiet" title="Look around a sample sale first" onPress={store.openSample} />
           </Panel>
         ) : null}
 
@@ -140,8 +141,8 @@ export default function Home() {
         {store.sample && !picking ? (
           <Panel style={{ backgroundColor: colors.mossTint, borderColor: colors.mossTint }}>
             <Note>
-              You’re looking around a sample showcase. The seller and buyers are made up, and nothing you do here is
-              saved. Open it, the claims and the rundown to see each step full.
+              You’re looking around a sample sale. The seller and buyers are made up, and nothing you do here is
+              saved. Open the sale, the claims and the rundown to see each step full.
             </Note>
             <SealHint />
             <Button kind="secondary" title="Leave the sample" onPress={store.leaveSample} />
@@ -163,7 +164,7 @@ export default function Home() {
                 }}
               >
                 <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 15 }}>
-                  {s.kind === 'auction' ? 'Grower Showcase auction' : 'Grower Showcase'}, {s.lots.length} lots
+                  {s.kind === 'auction' ? `${showcaseWord(s.formatId)} auction` : showcaseWord(s.formatId)}, {s.lots.length} lots
                   {s.opens ? `, ${formatDay(s.opens.day)}` : ''}
                 </Text>
                 <Text style={{ color: colors.soft, fontSize: 13 }}>{`${getFormat(s.formatId).name} format. Tap to open.`}</Text>
@@ -181,9 +182,9 @@ export default function Home() {
           />
         ) : null}
 
-        {picking ? <Note>Tap plants in the order you want the lots numbered.</Note> : null}
+        {picking ? <Note>Tap items in the order you want the lots numbered.</Note> : null}
 
-        {profile && !plants.length ? <Note>No plants yet. Add one with a photo and a price, and the card is ready right away.</Note> : null}
+        {profile && !plants.length ? <Note>No items yet. Add one with a photo and a price, and the card is ready right away.</Note> : null}
 
         <Grid min={270}>
         {ordered.map((p) => {
@@ -214,7 +215,7 @@ export default function Home() {
               <Thumb uri={p.photoUri} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }} numberOfLines={2}>
-                  {plantDisplayName(p.name, p.noid) || 'Unnamed plant'}
+                  {plantDisplayName(p.name, p.noid) || 'Unnamed item'}
                 </Text>
                 <Text style={{ color: colors.soft, fontSize: 14 }}>
                   {p.price === null ? 'No price yet' : `${p.kind === 'auction' ? 'Opens at ' : ''}${formatPrice(p.price)}`}

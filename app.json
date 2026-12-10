@@ -10,8 +10,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.gatheringmoss.sellercard",
       "infoPlist": {
-        "NSCameraUsageDescription": "Take plant photos for your listings.",
-        "NSPhotoLibraryUsageDescription": "Pick plant photos for your listings.",
+        "NSCameraUsageDescription": "Take photos of what you are selling, for your listings.",
+        "NSPhotoLibraryUsageDescription": "Pick photos of what you are selling, for your listings.",
         "NSPhotoLibraryAddUsageDescription": "Save stamped photos so you can attach them to posts."
       },
       "buildNumber": "6"
@@ -47,8 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Pick plant photos for your listings.",
-          "cameraPermission": "Take plant photos for your listings.",
+          "photosPermission": "Pick photos of what you are selling, for your listings.",
+          "cameraPermission": "Take photos of what you are selling, for your listings.",
           "microphonePermission": false
         }
       ],

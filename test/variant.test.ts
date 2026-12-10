@@ -75,7 +75,7 @@ describe('the store build has one version only', () => {
     for (const text of [iap, entitlement, store]) expect(text).not.toMatch(/process\.env/);
     expect(store).toMatch(/pro: cachedPro\(\)/);
     expect(store).not.toMatch(/pro: true/);
-    expect(entitlement).toMatch(/canSell\(platform: string\): boolean \{\s*return platform === 'ios';\s*\}/);
+    expect(entitlement).toMatch(/canSell\(platform: string\): boolean \{\s*return platform === 'ios' \|\| platform === 'android';\s*\}/);
   });
 
   it('keeps the paywall reachable from the profile and from the Pro explainer', () => {

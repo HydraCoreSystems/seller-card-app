@@ -1,6 +1,6 @@
 import { MARKET_ZONES, zoneChoiceOf, zonePatch } from '../core/marketTime';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Text } from 'react-native';
 import { PRO_PRIVACY } from '../core/pro';
 import { CONTACT_HOURS } from '../core/venues';
@@ -34,6 +34,21 @@ export default function ProfileScreen() {
   const zoneIsListed = zoneChoice !== 'other';
   const ready = p.sellerName.trim().length > 0;
 
+  // Backing out of this screen keeps what was typed, so nothing has to be entered twice. Only a profile with a name is kept.
+  const draft = useRef(p);
+  const saver = useRef(store.saveProfile);
+  useEffect(() => {
+    draft.current = p;
+    saver.current = store.saveProfile;
+  });
+  useEffect(
+    () => () => {
+      const d = draft.current;
+      if (d.sellerName.trim().length > 0) saver.current({ ...d, sellerName: d.sellerName.trim() });
+    },
+    [],
+  );
+
   return (
     <Screen
       footer={
@@ -48,6 +63,7 @@ export default function ProfileScreen() {
       }
     >
       <Note>You only do this once. Every card pulls these lines in for you.</Note>
+      {!ready ? <Note>Add your name or shop name at the top to save. Nothing is kept until there is a name.</Note> : null}
       <Field label="Seller name" value={p.sellerName} onChangeText={set('sellerName')} placeholder="Your name or shop name" />
       <Field
         label="Your name on Facebook"
@@ -108,7 +124,7 @@ export default function ProfileScreen() {
         onChangeText={set('claimRules')}
         placeholder="First clear claim wins. Pay within 24 hours."
         multiline
-        hint="Goes on every Grower Showcase announcement. You can change it for any one showcase."
+        hint="Goes on every sale announcement. You can change it for any one sale."
       />
       <Choice
         label="Winners pay within"
@@ -191,14 +207,14 @@ export default function ProfileScreen() {
       <Note>{originLine()}</Note>
       <H>Try it out</H>
       {store.sample ? (
-        <Button kind="secondary" title="Leave the sample showcase" onPress={() => { store.leaveSample(); router.back(); }} />
+        <Button kind="secondary" title="Leave the sample sale" onPress={() => { store.leaveSample(); router.back(); }} />
       ) : (
         <>
           <Note>
-            A finished sample showcase with a made up seller and buyers: claims, a rundown, one lot paid, one
+            A finished sample sale with a made up seller and buyers: claims, a rundown, one lot paid, one
             waiting and two leftovers. Your own plants and records wait safely aside until you leave it.
           </Note>
-          <Button kind="secondary" title="Open a sample showcase" onPress={() => { store.openSample(); router.back(); }} />
+          <Button kind="secondary" title="Open a sample sale" onPress={() => { store.openSample(); router.back(); }} />
         </>
       )}
       <H>Got an idea?</H>

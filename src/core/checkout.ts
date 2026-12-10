@@ -6,7 +6,7 @@
  * Nothing here talks to a server. Forms, sheets and exports stay on the seller's phone and in the
  * seller's own Google account.
  */
-import { SHOWCASE } from './brand';
+import { SHOWCASE, itemWords, showcaseWord } from './brand';
 import { buyerKey, firstName } from './buyers';
 import { flatShipping } from './chase';
 import type { RundownBuyer } from './rundown';
@@ -61,8 +61,8 @@ export function contactLine(sale: Sale, profile: Profile): string {
   const hours = hoursWord(contactHoursOf(sale, profile));
   const by = contactDeadlineText(sale, profile);
   return by
-    ? `Message me within ${hours} of the sale ending, by ${by}, to arrange payment and shipping or pickup. If I don't hear from you by then, the plant goes to the next in line.`
-    : `Message me within ${hours} of the sale ending to arrange payment and shipping or pickup. If I don't hear from you, the plant goes to the next in line.`;
+    ? `Message me within ${hours} of the sale ending, by ${by}, to arrange payment and shipping or pickup. If I don't hear from you by then, the ${itemWords(sale.formatId).one} goes to the next in line.`
+    : `Message me within ${hours} of the sale ending to arrange payment and shipping or pickup. If I don't hear from you, the ${itemWords(sale.formatId).one} goes to the next in line.`;
 }
 
 export type DeadlineState =
@@ -257,7 +257,7 @@ export function closeoutComment(sale: Sale, profile: Profile): string {
   return joinLines([
     `${sale.kind === 'auction' ? 'The auction is closed' : 'The sale is closed'}. Thank you, everyone! Winners, watch for a message from me. I’ll send each of you your lots, your total and what I need from you.`,
     '',
-    by ? `Please answer me by ${by}. If I don’t hear from you by then, the plant goes to the next in line.` : 'If I don’t hear from you, the plant goes to the next in line.',
+    by ? `Please answer me by ${by}. If I don’t hear from you by then, the ${itemWords(sale.formatId).one} goes to the next in line.` : `If I don’t hear from you, the ${itemWords(sale.formatId).one} goes to the next in line.`,
   ]);
 }
 
@@ -266,16 +266,16 @@ export function winnerMessage(row: Pick<CheckoutRow, 'buyer' | 'lots' | 'plantsT
   const lots = row.lots.map((l) => `Lot ${l.number}, ${l.name}${l.price !== null ? `, ${formatPrice(l.price)}` : ''}`);
   const total = row.totalKnown
     ? row.shippingCharge ? `Your total with shipping is ${formatPrice(row.totalOwed)}.` : `Your total is ${formatPrice(row.totalOwed)}.`
-    : `Your plants come to ${formatPrice(row.plantsTotal)}, plus shipping.`;
+    : `Your ${itemWords(sale.formatId).many} come to ${formatPrice(row.plantsTotal)}, plus shipping.`;
   return joinLines([
-    `Hi ${firstName(row.buyer)}! Congratulations, you won in my ${SHOWCASE} on ${formatDay(sale.opens?.day ?? sale.createdAt)}.`,
+    `Hi ${firstName(row.buyer)}! Congratulations, you won in my ${showcaseWord(sale.formatId).toLowerCase()} on ${formatDay(sale.opens?.day ?? sale.createdAt)}.`,
     '',
     ...lots,
     '',
     total,
     '',
     `Please fill in this short form with your shipping details and how you’ll pay: ${formUrl}`,
-    deadlineMsAt !== null ? `I need it by ${formatDeadline(deadlineMsAt, profile)}, or your plants go to the next in line.` : null,
+    deadlineMsAt !== null ? `I need it by ${formatDeadline(deadlineMsAt, profile)}, or your ${itemWords(sale.formatId).many} go to the next in line.` : null,
   ]);
 }
 
@@ -618,10 +618,10 @@ export function buildLabelFile(rows: CheckoutRow[]): LabelFile {
   return { csv: lines.join('\r\n') + '\r\n', included, skipped, noWeight: included.filter((r) => r.weightOz === null).length };
 }
 
-/** The message that tells a buyer their plants shipped, with the tracking number the seller pasted in. */
-export function shippedMessage(r: Pick<CheckoutRow, 'buyer' | 'lots' | 'tracking'>): string {
+/** The message that tells a buyer their order shipped, with the tracking number the seller pasted in. */
+export function shippedMessage(r: Pick<CheckoutRow, 'buyer' | 'lots' | 'tracking'>, formatId?: string | null): string {
   return joinLines([
-    `Hi ${firstName(r.buyer)}! Your plants shipped.`,
+    `Hi ${firstName(r.buyer)}! Your ${itemWords(formatId).many} shipped.`,
     '',
     ...r.lots.map((l) => `Lot ${l.number}, ${l.name}`),
     '',

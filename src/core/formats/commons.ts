@@ -1,5 +1,5 @@
 import { marketLabelOf } from '../marketTime';
-import { MARKET_LISTING, originLine, SHOWCASE } from '../brand';
+import { COMMONS_LISTING, COMMONS_SHOWCASE, originLine } from '../brand';
 import { formatPrice, formatSaleTime, joinLines } from '../text';
 import type { FormatId, Lot, Profile, Sale, SaleKind } from '../types';
 import { locationLine, lotName, noteLines, shippingLine } from './parts';
@@ -75,7 +75,7 @@ export const commons: CardFormat = {
       locationLine(profile),
       ...noteLines(note),
       sale.lots.length
-        ? `${auction ? `${SHOWCASE} auction` : SHOWCASE}: ${sale.lots.length} plants, each on its own ${MARKET_LISTING} in the comments below`
+        ? `${auction ? `${COMMONS_SHOWCASE} auction` : COMMONS_SHOWCASE}: ${sale.lots.length} plants, each on its own ${COMMONS_LISTING} in the comments below`
         : null,
       sale.opens ? `Opens ${formatSaleTime(sale.opens, marketLabelOf(profile))}` : null,
       auction && closes ? `Closes ${closes}` : null,

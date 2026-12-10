@@ -36,7 +36,7 @@ export default function LotScreen() {
   // Leaving the form the normal way (saved or backed out) lets the draft go. A crash never gets here, so the draft survives it.
   useEffect(() => () => setLotDraft(id, null), [id, setLotDraft]);
 
-  if (!sale) return <Screen><Note>This showcase is gone.</Note></Screen>;
+  if (!sale) return <Screen><Note>This sale is gone.</Note></Screen>;
   const number = existing?.number ?? nextLotNumber(sale);
   const canSave = draft.name.trim() !== '' || draft.noid;
   const memory = lastSold(store.records, draft.name, draft.noid, sale.id);

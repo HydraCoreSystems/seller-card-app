@@ -12,7 +12,7 @@ export const generic: CardFormat = {
   announcement({ profile, sale, note, contactLine }) {
     const auction = sale.kind === 'auction';
     return joinLines([
-      auction ? `${SHOWCASE.toUpperCase()} AUCTION` : SHOWCASE.toUpperCase(),
+      auction ? 'AUCTION' : SHOWCASE.toUpperCase(),
       `Seller: ${sellerLine(profile)}`,
       locationLine(profile),
       '',
