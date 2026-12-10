@@ -1,0 +1,31 @@
+Bundle: seller-card-app-14.aab
+Size bytes: 132715842
+SHA256: b5336077b2c1bc575651c7d5df6f73560ac5b655fa5fc5f7b08da388f6a6ce3e
+
+== Signature ==
+jar verified
+- Signed by "CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown"
+      X.509, CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown
+
+== Manifest ==
+package: com.gatheringmoss.sellercard (found)
+version strings and permissions in the manifest:
+  1.1.0
+  9.1.0
+  android.permission.
+  com.android.vending
+  com.google.android
+versionName: 1.1.0 (found in the manifest, matches app.json)
+versionCode, from the build: 14
+
+== String scans over the code and the app bundle ==
+PASS  absent:  SprigList
+PASS  absent:  the old paywall sentence saying Pro is sold in the iPhone and iPad app only
+PASS  absent:  tie box wording
+PASS  absent:  seller call wording
+PASS  absent:  test variant name
+PASS  present: Play product id monthly
+PASS  present: Play product id annual
+PASS  present: arrival order wording
+
+RESULT: CLEAR
