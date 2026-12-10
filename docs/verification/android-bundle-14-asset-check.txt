@@ -1,0 +1,46 @@
+Bundle: b14.aab
+Size bytes: 132715842
+SHA256: b5336077b2c1bc575651c7d5df6f73560ac5b655fa5fc5f7b08da388f6a6ce3e
+
+== Signature ==
+jar verified
+- Signed by "CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown"
+      X.509, CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown
+Self signed upload key, so a PKIX chain warning is expected. Play checks the key at upload.
+
+== Manifest (read from the finished bundle) ==
+  package=com.gatheringmoss.sellercard
+  versionCode=14
+  versionName=1.1.0
+  compileSdkVersion=37
+  permission=android.permission.ACCESS_NETWORK_STATE
+  permission=android.permission.CAMERA
+  permission=android.permission.INTERNET
+  permission=android.permission.READ_EXTERNAL_STORAGE
+  permission=android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+  permission=android.permission.USE_BIOMETRIC
+  permission=android.permission.USE_FINGERPRINT
+  permission=android.permission.VIBRATE
+  permission=android.permission.WRITE_EXTERNAL_STORAGE
+  permission=com.android.vending.BILLING
+  permission=com.gatheringmoss.sellercard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+  permission=com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE
+package: com.gatheringmoss.sellercard (matches)
+versionName: 1.1.0 (manifest matches app.json)
+versionCode in the manifest: 14
+
+== String scans over the code and the app bundle ==
+PASS  absent:  SprigList
+PASS  absent:  the old paywall sentence saying Pro is sold in the iPhone and iPad app only
+PASS  absent:  tie box wording
+PASS  absent:  seller call wording
+PASS  absent:  test variant name
+PASS  present: Play product id monthly
+PASS  present: Play product id annual
+PASS  present: arrival order wording
+
+RESULT: CLEAR
+Owner: CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown
+Valid from: Sat Nov 07 06:22:17 EST 2026 until: Wed Mar 25 07:22:17 EDT 2054
+	 SHA256: 7B:B3:83:01:55:02:EE:87:4F:39:0C:35:13:9E:0E:E9:D2:FB:2B:23:BF:38:DE:1E:D6:18:75:28:D0:D2:FC:3E
+Signature algorithm name: SHA256withRSA

@@ -17,20 +17,25 @@ if jarsigner -verify -verbose -certs "$AAB" > "$WORK/sig.txt" 2>&1 && grep -q "j
   say "jar verified"
   grep -m1 "Signed by" "$WORK/sig.txt" || true
   grep -m1 "X.509" "$WORK/sig.txt" || true
+  say "Self signed upload key, so a PKIX chain warning is expected. Play checks the key at upload."
 else
   say "SIGNATURE DID NOT VERIFY"; FAIL=1
 fi
 say ""
-say "== Manifest =="
-MANIFEST="$WORK/base/manifest/AndroidManifest.xml"
-strings -n 4 "$MANIFEST" > "$WORK/manifest.txt"
+say "== Manifest (read from the finished bundle) =="
+MF="$WORK/manifest-fields.txt"
+python3 "$(dirname "$0")/read-aab-manifest.py" "$AAB" > "$MF" || { say "COULD NOT READ THE MANIFEST"; FAIL=1; }
+sed 's/^/  /' "$MF"
 PKG=com.gatheringmoss.sellercard
-if grep -qF "$PKG" "$WORK/manifest.txt"; then say "package: $PKG (found)"; else say "package $PKG NOT FOUND"; FAIL=1; fi
-say "version strings and permissions in the manifest:"
-grep -aoE "[0-9]+\.[0-9]+\.[0-9]+|android\.permission\.|com\.android\.vending|com\.google\.android" "$WORK/manifest.txt" | sort -u | sed 's/^/  /'
+if grep -qx "package=$PKG" "$MF"; then say "package: $PKG (matches)"; else say "package is not $PKG"; FAIL=1; fi
 WANT_VERSION="$(node -p "require('./app.json').expo.version" 2>/dev/null || true)"
-if [ -n "$WANT_VERSION" ] && grep -aqF "$WANT_VERSION" "$WORK/manifest.txt"; then say "versionName: $WANT_VERSION (found in the manifest, matches app.json)"; else say "versionName $WANT_VERSION NOT FOUND in the manifest"; FAIL=1; fi
-say "versionCode, from the build: ${GITHUB_RUN_NUMBER:-unknown}"
+if [ -n "$WANT_VERSION" ] && grep -qx "versionName=$WANT_VERSION" "$MF"; then say "versionName: $WANT_VERSION (manifest matches app.json)"; else say "versionName does not match app.json ($WANT_VERSION)"; FAIL=1; fi
+CODE="$(sed -n 's/^versionCode=//p' "$MF")"
+say "versionCode in the manifest: ${CODE:-none}"
+if [ -z "$CODE" ]; then FAIL=1; fi
+if [ -n "${GITHUB_RUN_NUMBER:-}" ]; then
+  if [ "$CODE" = "$GITHUB_RUN_NUMBER" ]; then say "versionCode matches the build run number ($GITHUB_RUN_NUMBER)"; else say "versionCode $CODE does not match run number $GITHUB_RUN_NUMBER"; FAIL=1; fi
+fi
 say ""
 say "== String scans over the code and the app bundle =="
 scan() { # label, pattern, expect (absent|present)
