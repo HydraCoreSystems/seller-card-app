@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFormat } from '../src/core/formats';
 import { numberLots } from '../src/core/sale';
 import type { Profile, Sale } from '../src/core/types';
@@ -12,6 +12,11 @@ vi.mock('expo-sqlite/kv-store', () => ({
     setItemSync: (k: string, v: string) => void disk.set(k, v),
   },
 }));
+
+// The first import of the whole store is slow on a busy machine, so it is done once up front with room to finish.
+beforeAll(async () => {
+  await import('../src/lib/store');
+}, 60_000);
 
 beforeEach(() => disk.clear());
 
