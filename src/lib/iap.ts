@@ -32,6 +32,14 @@ const iap = (): Iap => (loaded ??= require('expo-iap') as Iap);
 
 const CACHE_KEY = 'entitlement.v1';
 
+/** Screens that want to hear when a purchase is canceled, pending or failed after the store sheet closed. */
+const problemListeners = new Set<(code?: string) => void>();
+const tellProblem = (code?: string) => problemListeners.forEach((f) => f(code));
+export function onPurchaseProblem(listener: (code?: string) => void): () => void {
+  problemListeners.add(listener);
+  return () => void problemListeners.delete(listener);
+}
+
 /** True when this build can sell Pro on this device. */
 export const iapAvailable = (): boolean => canSell(Platform.OS);
 
@@ -86,14 +94,17 @@ export function startIap(onChange: (pro: boolean) => void): () => void {
 
   const updated = iap().purchaseUpdatedListener((purchase) => {
     // A pending Google Play payment is never finished and never turns Pro on. It arrives again when Google confirms it.
-    if (isPlay() && purchase.purchaseState !== 'purchased') return;
+    if (isPlay() && purchase.purchaseState !== 'purchased') {
+      if (purchase.purchaseState === 'pending') tellProblem('pending');
+      return;
+    }
     // A purchase only counts once it is finished. Finishing it is how the store knows it was delivered.
     iap()
       .finishTransaction({ purchase, isConsumable: false })
       .catch(() => undefined)
       .then(sync);
   });
-  const failed = iap().purchaseErrorListener(() => undefined);
+  const failed = iap().purchaseErrorListener((e) => tellProblem(e?.code));
   const awake = AppState.addEventListener('change', (s) => {
     if (s === 'active') sync();
   });
