@@ -13,7 +13,7 @@ import {
   trialLength,
 } from '../core/entitlement';
 import { PAYWALL_OUTCOMES, PROOF_NOTE, paywallProof } from '../core/paywallProof';
-import { PRO_POINTS, PRO_PRIVACY, PRO_TITLE } from '../core/pro';
+import { proPointsFor, PRO_PRIVACY, PRO_TITLE } from '../core/pro';
 import { buy, iapAvailable, loadPlans, manage, onPurchaseProblem, restore, storeName, type Plans } from '../lib/iap';
 import { useStore } from '../lib/store';
 import { Button, H, Note, Panel, Screen, colors } from '../ui/kit';
@@ -107,7 +107,7 @@ export default function Paywall() {
         <Note>{PROOF_NOTE}</Note>
       </Panel>
       <Text style={{ fontWeight: '700', color: colors.ink, marginTop: 8, marginBottom: 4 }}>Everything in Pro</Text>
-      {PRO_POINTS.map((p) => (
+      {proPointsFor(Platform.OS).map((p) => (
         <Text key={p} style={{ color: colors.ink, marginBottom: 4 }}>
           {'•'} {p}
         </Text>

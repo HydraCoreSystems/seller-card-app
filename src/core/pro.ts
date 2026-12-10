@@ -21,5 +21,10 @@ export const PRO_POINTS = [
   INVOICE_POINT,
 ] as const;
 
+/** What Pro offers on this phone. Backup to Drive is not built for Android yet, so it is never promised there. */
+export function proPointsFor(platform: string): readonly string[] {
+  return platform === 'ios' ? PRO_POINTS : PRO_POINTS.filter((p) => p !== BACKUP_POINT);
+}
+
 export const PRO_PRIVACY =
   'No account with us, no server of ours, and no buyer data on our side. Your form, your sheet and your files stay on your phone and in your own Google account.';

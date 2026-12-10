@@ -1,6 +1,6 @@
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { PRO_POINTS, PRO_PRIVACY, PRO_TITLE } from '../core/pro';
+import { proPointsFor, PRO_PRIVACY, PRO_TITLE } from '../core/pro';
 import { useStore } from '../lib/store';
 import { Button, colors } from './kit';
 
@@ -16,7 +16,7 @@ export function ProExplainer({ compact = false }: { compact?: boolean }) {
     <View style={{ backgroundColor: colors.mossTint, borderRadius: 12, padding: 14, marginBottom: 14 }}>
       <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 16, marginBottom: 6 }}>{PRO_TITLE}</Text>
       <Text style={{ color: colors.ink, marginBottom: 6 }}>Pro takes the second half of a sale off your plate: getting paid and getting clean shipping details in one place.</Text>
-      {compact ? null : PRO_POINTS.map((p) => (
+      {compact ? null : proPointsFor(Platform.OS).map((p) => (
         <Text key={p} style={{ color: colors.ink, marginBottom: 4 }}>
           {'•'} {p}
         </Text>

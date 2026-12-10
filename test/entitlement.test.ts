@@ -233,3 +233,13 @@ describe('what the seller is told when a purchase stops', () => {
     for (const t of [...subscriptionTerms('android'), ...subscriptionTerms('ios')]) expect(DASH_PATTERN.test(t)).toBe(false);
   });
 });
+
+describe('what Pro promises on each phone', () => {
+  it('leaves Drive backup off the Android list until Android has it, and keeps it on iPhone and iPad', async () => {
+    const { proPointsFor, PRO_POINTS } = await import('../src/core/pro');
+    const { BACKUP_POINT } = await import('../src/core/backupCopy');
+    expect(proPointsFor('ios')).toContain(BACKUP_POINT);
+    expect(proPointsFor('android')).not.toContain(BACKUP_POINT);
+    expect(proPointsFor('android')).toHaveLength(PRO_POINTS.length - 1);
+  });
+});
