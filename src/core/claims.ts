@@ -492,7 +492,24 @@ function lands(text: string, pattern: RegExp, ok: (m: RegExpExecArray) => boolea
  */
 const COURTESY_TAIL = /^\s*(?:(?:please|sorry|thanks|thank you|today|now|for now|after all|this time|anyway)\s*)*$/;
 const REASON_TAIL = /^\s*(?:(?:please|sorry|thanks|thank you)\s+)?(?:because|due to|since|to save|to be fair|to avoid|to cut|to keep|to stay|to pay)\b/;
-const letGoTail = (tail: string) => COURTESY_TAIL.test(tail) || REASON_TAIL.test(tail);
+/** Words a tail can open with when it is talk about the thing and not a reason for letting go. */
+const TALK_OPEN =
+  /^\s*(?:(?:please|sorry|thanks|thank you)\s+)*(?:(?:on|at|by|from|with|in|into|onto|off|out|up|down|over|around|along|near|inside|outside|under|behind|beside|through|across|towards?)\b|to\s+(?:the|a|an|my|your|his|her|their|our|me|us|him|them|someone|somebody)\b|for\s+(?:\d|this|that|these|those|pick ?up|delivery|shipping|mailing|the|a|an|my|your|her|his|our|them|him|us|someone)\b|(?:before|after|while|when|until|once|if|unless|and|then|plus|also|but|or)\b|so\s+(?!i\b|much\b|very\b|sorry\b)|as\s+(?:soon|i|you|we|she|he|they|a|an|well|long|much)\b|(?:carefully|gently|quietly|slowly|quickly|neatly|properly|safely|first|later|again|too|instead|tomorrow|tonight|here|there|back)\b)/i;
+/** A day, a date or a clock time anywhere in the tail makes it talk about when the thing moves. */
+const TALK_TIME =
+  /\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(?:tomorrow|tonight|noon|midnight|weekend|morning|afternoon|evening|january|february|march|april|may|june|july|august|september|october|november|december)\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm|o'?clock)\b/i;
+/**
+ * The act is already bound by its verb and its object, so it stands unless the words after it are talk about
+ * the thing: a day, a place, a delivery, another object, packing. Courtesies and reasons are never listed:
+ * "thanks so much", "right now", "to cover rent" and "as money is tight" all leave the release standing.
+ */
+/** Courtesy phrases that open with a word a talk tail also opens with ("and", "with", "for the"). */
+const COURTESY_PHRASE =
+  /\b(?:and\s+)?(?:thank you|thanks)(?:\s+so\s+much)?\b|\bwith\s+(?:regret|a\s+heavy\s+heart|apologies|my\s+apologies|sadness)\b|\b(?:sorry\s+)?for\s+the\s+(?:trouble|inconvenience|confusion|mix ?up|hassle|delay)\b/gi;
+const letGoTail = (raw: string) => {
+  const tail = raw.replace(COURTESY_PHRASE, ' ');
+  return !TALK_OPEN.test(tail) && !TALK_TIME.test(tail) && !/^\s*to\s+\w+\s*$/.test(tail);
+};
 
 const before = (text: string, m: RegExpExecArray) => text.slice(0, m.index);
 const after = (text: string, m: RegExpExecArray) => text.slice(m.index + m[0].length);
@@ -739,6 +756,16 @@ function queueCondition(text: string): { at: number; condition: string } | null 
   const m = text.match(/\b(?:back ?up|next)\s+(?:if|when|in case|unless|should)\b/);
   return m ? { at: m.index!, condition: text.slice(m.index! + m[0].length) } : null;
 }
+/**
+ * What may follow a queue word, whether it is "backup" or a placed "second". One set for both, so the two can
+ * never drift apart: a lot, a place in line, a person to queue behind, or a noun naming the place itself
+ * (spot, buyer, claim, dibs) with nothing but a courtesy after it.
+ */
+function followsQueueWord(rest: string): boolean {
+  if (/^\s*(?:(?:please|thanks|thank you|sorry)\s*)*$/.test(rest)) return true;
+  if (/^\s+(?:(?:please|thanks|thank you)\s+)?(?:in\s+(?:line|queue|the\s+(?:line|queue))|behind\b|after\b|lot\s*#?\s*\d|#\s*\d|\d|(?:for|on)\s+(?:lot|#|\d|this|it|that|the\s+(?:lot|item|one)))/.test(rest)) return true;
+  return /^\s+(?:(?:please|thanks|thank you)\s+)?(?:here|today|just|only|too|buyer|bidder|spot|position|place|claim|claimed|sold|mine|dibs)(?:\s+(?:here|today|too|please|thanks|thank you|buyer|bidder|spot|position|place|claim|claimed|dibs|mine|sold))*(?:\s*$|\s+(?:for\s+|on\s+)?(?:lot\s*#?\s*\d|#\s*\d))/.test(rest);
+}
 function asksBackup(text: string): boolean {
   // "Second please" and "put me second for lot 3" queue behind the winner. A second bowl does not.
   const second = lands(text, /\bsecond\b/g, (m) => {
@@ -747,8 +774,7 @@ function asksBackup(text: string): boolean {
     // there, "put me second", "I am second". Any determiner, number or describing word in front of it in the
     // same phrase makes it a second of time: "one more second", "a quick second", "one little second".
     if (!/^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|yep|hi|hello|also|actually)\s+)*(?:(?:put|count|list|add|make)\s+me(?:\s+(?:down|in|as|at))?\s+|(?:i(?:'m|\s*am|'ll\s+be|\s+will\s+be)|me)\s+(?:the\s+)?(?:in\s+)?|(?:i\s+)?(?:want|need|would\s+like|i'd\s+like|will\s+take|'ll\s+take|take)\s+(?:to\s+be\s+)?(?:the\s+)?)?$/.test(before(text, m))) return false;
-    return /^\s*(?:(?:please|thanks|thank you|sorry)\s*)*$/.test(rest) ||
-      /^\s+(?:(?:please|thanks|thank you)\s+)?(?:in\s+(?:line|queue|the\s+(?:line|queue))|spot|position|place|lot\s*#?\s*\d|#\s*\d|(?:for|on)\s+(?:lot|#|\d|this|it|the\s+(?:lot|item|one)))\b/.test(rest);
+    return followsQueueWord(rest);
   });
   if (second) return true;
   return lands(text, /\bback ?up\b/g, (m) => {
@@ -756,7 +782,7 @@ function asksBackup(text: string): boolean {
     if (/^\s*(?:please|sorry|thanks|thank you)?\s*$/.test(rest)) return true;
     if (/^\s+(?:in case|if|when|should|unless)\b/.test(rest)) return LOT_COMES_FREE.test(rest) || !PAYMENT_TALK.test(rest);
     if (/^\s+(?:on|for)\s+(?:lot|#|\d|this|it|that|the\s+(?:lot|item|one))\b/.test(rest)) return true;
-    return /^\s+(?:please|thanks|thank you|here|today|just|only|too|behind|after|in line|buyer|bidder|spot|position|claim|claimed|sold|mine|dibs|lot\s*#?\s*\d|#\s*\d|\d)\b/.test(rest);
+    return followsQueueWord(rest);
   });
 }
 
