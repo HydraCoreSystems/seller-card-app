@@ -19,6 +19,8 @@ export default function SalesScreen() {
   const [price, setPrice] = useState('');
   const shown = searchRecords(store.records, query);
   const total = shown.reduce((sum, r) => sum + (r.price ?? 0), 0);
+  // Empty means no price entered. A refused amount blocks the add instead of quietly becoming none.
+  const badPrice = price.trim() !== '' && parsePrice(price) === null;
 
   return (
     <Screen>
@@ -40,9 +42,10 @@ export default function SalesScreen() {
           <Field label="Item" value={plantName} onChangeText={setPlantName} />
           <Field label="Buyer" value={buyer} onChangeText={setBuyer} />
           <Field label="Price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+          {badPrice ? <Note tone="warn">That price isn’t an amount the app can read, so nothing is added yet. Type it like 12.50, or leave it empty.</Note> : null}
           <Button
             title="Add to record"
-            disabled={!plantName.trim() || !buyer.trim()}
+            disabled={!plantName.trim() || !buyer.trim() || badPrice}
             onPress={() => {
               store.recordSold({
                 saleId: null,

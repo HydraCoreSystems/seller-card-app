@@ -6,14 +6,19 @@
 import { itemWords, showcaseWord } from './brand';
 import { firstName } from './buyers';
 import { formatDeadline } from './secondChance';
-import { formatDay, formatPrice, joinLines } from './text';
+import { dollarAmounts, formatDay, formatPrice, joinLines } from './text';
 import type { Profile } from './types';
 import type { RundownBuyer } from './rundown';
 
-/** The shipping charge when the seller's shipping text names one plain amount, like "$8 flat". */
+/**
+ * The shipping charge when the seller's shipping text names one plain amount, like "$8 flat".
+ * The amount is read by the one money parser, so "$1,200 flat" is 1200 and "$10.999 flat"
+ * is refused whole. Two amounts, or none, or a refused one, mean the text is not one flat
+ * charge and the answer is null.
+ */
 export function flatShipping(text: string): number | null {
-  const amounts = text.match(/\$\s?\d+(?:\.\d{1,2})?/g) ?? [];
-  return amounts.length === 1 ? Number(amounts[0].replace(/[$\s]/g, '')) : null;
+  const amounts = dollarAmounts(text);
+  return amounts.length === 1 ? amounts[0] : null;
 }
 
 export function reminderMessage(

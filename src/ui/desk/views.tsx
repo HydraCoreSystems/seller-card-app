@@ -206,9 +206,9 @@ export function LabelsView(p: ViewProps) {
 
 export function ProfitView(p: ViewProps) {
   const { data, commit } = p;
-  const months = useMemo(() => profitPeriods(data.records, data.sales, data.plants, 'month'), [data]);
+  const months = useMemo(() => profitPeriods(data.records, data.sales, data.plants, 'month', data.profile), [data]);
   const { sales, sale, setPicked } = useSaleView(data, p.now);
-  const money = sale ? saleMoney(sale, data.records, data.plants) : null;
+  const money = sale ? saleMoney(sale, data.records, data.plants, data.profile) : null;
   return (
     <>
       <Note>{PROFIT_COUNTED}</Note>

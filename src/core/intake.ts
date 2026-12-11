@@ -49,7 +49,7 @@ export function linesOf(blocks: string[]): string[] {
 export function unreadableName(author: string): boolean {
   const a = author.trim();
   if (a.length < 2 || a.length > 40) return true;
-  if (!/[a-z]/i.test(a)) return true;
+  if (!/\p{L}/u.test(a)) return true;
   if (/[.!?,:;]$/.test(a)) return true;
   if (a.split(/\s+/).length > 5) return true;
   return false;

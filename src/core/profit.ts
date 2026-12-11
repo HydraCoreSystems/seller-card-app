@@ -10,8 +10,10 @@
  * A sale counts in the month it closed. A hand entered sale counts on its own day.
  */
 import { buyerKey } from './buyers';
+import { flatShipping } from './chase';
 import { periodOf, type Span } from './season';
-import type { Fulfillment, Plant, Sale, SaleRecord } from './types';
+import { shippingChargesForSale } from './shipping';
+import type { Plant, Profile, Sale, SaleRecord } from './types';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -56,13 +58,14 @@ export interface SaleMoney extends Money {
 
 const kept = (r: SaleRecord) => r.payment !== 'never';
 
-/** The shipping charged to one buyer: their own amount when the seller entered one, else the sale's flat charge. */
-function chargeFor(sale: Sale, fulfillment: Fulfillment | undefined): number {
-  return fulfillment?.shippingCharge ?? sale.shippingCharge ?? 0;
-}
-
-/** Every number for one sale. */
-export function saleMoney(sale: Sale, records: SaleRecord[], plants: Plant[]): SaleMoney {
+/**
+ * Every number for one sale. Shipping comes from the one resolver in shipping.ts, the same
+ * charge checkout, the invoice and the reminder show: local pickup is zero, a typed per
+ * buyer charge counts, a tiered charge nobody typed yet adds nothing. The profile, when the
+ * caller has it, names the venue an unnamed sale was tagged with on the checkout form and
+ * the flat line a sale that kept no charge of its own falls back to.
+ */
+export function saleMoney(sale: Sale, records: SaleRecord[], plants: Plant[], profile?: Pick<Profile, 'venueName' | 'shipping'> | null): SaleMoney {
   const mine = records.filter((r) => r.saleId === sale.id && kept(r));
   const lots: LotMoney[] = mine.map((r) => {
     const lot = sale.lots.find((l) => l.number === r.lotNumber);
@@ -80,7 +83,13 @@ export function saleMoney(sale: Sale, records: SaleRecord[], plants: Plant[]): S
   const claimed = cents(lots.reduce((n, l) => n + l.price, 0));
   const waiting = cents(lots.filter((l) => !l.paid).reduce((n, l) => n + l.price, 0));
   const buyers = new Set(mine.map((r) => buyerKey(r.buyer)));
-  const shippingCharged = cents([...buyers].reduce((n, k) => n + chargeFor(sale, sale.fulfillment?.[k]), 0));
+  // Matched against every buyer the sale's records name, as the rundown matches them;
+  // only the buyers who kept a lot are charged here.
+  const charges = shippingChargesForSale(sale, records.filter((r) => r.saleId === sale.id).map((r) => r.buyer), {
+    fallback: profile ? flatShipping(profile.shipping) : null,
+    venueName: profile?.venueName,
+  });
+  const shippingCharged = cents([...buyers].reduce((n, k) => n + (charges.get(k) ?? 0), 0));
   const plantCosts = cents(lots.reduce((n, l) => n + (l.cost ?? 0), 0));
   const missing = lots.filter((l) => l.cost === null).length;
   const shippingCost = sale.shippingCost ?? null;
@@ -111,7 +120,7 @@ export interface PeriodMoney extends Money {
 }
 
 /** Money by week, month or season, newest first. Only periods with something taken in. */
-export function profitPeriods(records: SaleRecord[], sales: Sale[], plants: Plant[], span: Span): PeriodMoney[] {
+export function profitPeriods(records: SaleRecord[], sales: Sale[], plants: Plant[], span: Span, profile?: Pick<Profile, 'venueName' | 'shipping'> | null): PeriodMoney[] {
   const periods = new Map<string, PeriodMoney>();
   const at = (day: string) => {
     const p = periodOf(day, span);
@@ -127,7 +136,7 @@ export function profitPeriods(records: SaleRecord[], sales: Sale[], plants: Plan
     t.anyCost = t.anyCost || m.anyCost;
   };
   for (const sale of sales) {
-    const m = saleMoney(sale, records, plants);
+    const m = saleMoney(sale, records, plants, profile);
     if (!m.lots.length) continue;
     const day = sale.closedAt ?? records.find((r) => r.saleId === sale.id)?.date;
     if (day) add(day, m, 1);

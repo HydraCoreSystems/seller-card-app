@@ -6,13 +6,14 @@
  * Nothing here talks to a server. Forms, sheets and exports stay on the seller's phone and in the
  * seller's own Google account.
  */
-import { SHOWCASE, itemWords, showcaseWord } from './brand';
+import { itemWords, showcaseWord } from './brand';
 import { buyerKey, firstName } from './buyers';
 import { flatShipping } from './chase';
 import type { RundownBuyer } from './rundown';
 import { marketLabelOf, marketZoneOf, msToWall, wallToMs } from './marketTime';
 import { formatDeadline, runnerUp, type ChanceCard } from './secondChance';
-import { MONTHS, formatDay, formatPrice, formatSaleTime, joinLines, parseDay } from './text';
+import { resolveShippingCharge, type MatchResult } from './shipping';
+import { formatDay, formatPrice, formatSaleTime, joinLines, parseDay } from './text';
 import type { CheckoutResponse, Fulfillment, Profile, Sale, SaleRecord, SaleTime } from './types';
 import { DEFAULT_CONTACT_HOURS } from './venues';
 
@@ -94,15 +95,6 @@ export const FORM_TOKEN = 'SKRYBSALE';
 export const LEGACY_FORM_TOKEN = 'SPRIGSALE';
 
 const FORM_TOKENS: readonly string[] = [FORM_TOKEN, LEGACY_FORM_TOKEN];
-
-/** What the form calls this sale, so responses arrive tagged by sale. */
-export function saleName(sale: Pick<Sale, 'name' | 'opens' | 'createdAt'>, profile: Pick<Profile, 'venueName'>): string {
-  const typed = sale.name?.trim();
-  if (typed) return typed;
-  const day = sale.opens?.day ?? sale.createdAt;
-  const { m, d } = parseDay(day);
-  return `${profile.venueName?.trim() || SHOWCASE} ${MONTHS[m - 1]} ${d}`;
-}
 
 export interface PrefilledLink {
   /** The link to share for this sale, or null when the pasted link can't be used. */
@@ -355,49 +347,11 @@ export function readResponses(rows: string[][]): ResponsesRead {
 
 /* ---------- matching to winners ---------- */
 
-export interface MatchResult {
-  /** The response that counts for each winner, by buyerKey. The latest one wins when a buyer sent two. */
-  matched: Map<string, CheckoutResponse>;
-  /** Responses whose Facebook name matches no winner. Never merged, never guessed at. */
-  unmatched: CheckoutResponse[];
-  /** Responses tagged for a different sale. */
-  otherSale: CheckoutResponse[];
-  /** Earlier responses from a buyer who sent the form again. */
-  superseded: CheckoutResponse[];
-}
+/* Matching lives in shipping.ts, beside the one shipping charge resolver that needs to
+   know whose response says local pickup. It is passed back out here under its old names. */
+export { matchResponses, saleName, type MatchResult } from './shipping';
 
 const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-
-/**
- * Matches each response to a winner by Facebook name, the way claims are matched: case, spacing and
- * punctuation set aside, nothing else. A name that matches no winner is set aside for the seller. A
- * seller can pair one by hand (links: response row to buyer key); that is the seller's call, not ours.
- */
-export function matchResponses(
-  responses: CheckoutResponse[],
-  winners: string[],
-  thisSale: string,
-  links: Record<number, string> = {},
-): MatchResult {
-  const winnerKeys = new Set(winners.map(buyerKey).filter(Boolean));
-  const out: MatchResult = { matched: new Map(), unmatched: [], otherSale: [], superseded: [] };
-  for (const r of responses) {
-    if (r.saleName.trim() && nameKey(r.saleName) !== nameKey(thisSale)) {
-      out.otherSale.push(r);
-      continue;
-    }
-    const linked = links[r.row];
-    const key = linked && winnerKeys.has(linked) ? linked : buyerKey(r.facebookName);
-    if (!key || !winnerKeys.has(key)) {
-      out.unmatched.push(r);
-      continue;
-    }
-    const earlier = out.matched.get(key);
-    if (earlier) out.superseded.push(earlier);
-    out.matched.set(key, r);
-  }
-  return out;
-}
 
 /* ---------- one row per winner ---------- */
 
@@ -441,12 +395,15 @@ export function buildCheckoutRows({
   fulfillment,
   profile,
   deadline,
+  sale,
 }: {
   buyers: RundownBuyer[];
   match: MatchResult;
   fulfillment: Record<string, Fulfillment> | undefined;
   profile: Profile;
   deadline: DeadlineState;
+  /** The sale itself, for the flat charge kept on it when it closed. Without it the profile's line today stands in. */
+  sale?: Pick<Sale, 'shippingCharge'>;
 }): CheckoutRow[] {
   const flat = flatShipping(profile.shipping);
   return buyers.map((b) => {
@@ -454,8 +411,9 @@ export function buildCheckoutRows({
     const response = match.matched.get(key) ?? null;
     const f = fulfillment?.[key] ?? {};
     const pickup = response?.pickup ?? false;
-    const override = f.shippingCharge ?? null;
-    const shippingCharge = pickup ? 0 : override !== null ? override : flat;
+    // The one resolver, so this row, the invoice and reminder built from it, profit,
+    // season totals and the season file can never charge this buyer different money.
+    const shippingCharge = resolveShippingCharge({ pickup, typed: f.shippingCharge, saleCharge: sale?.shippingCharge, fallback: flat });
     const paid = b.payment === 'paid';
     const shipped = !!f.shipped;
     const contacted = !!response;
@@ -467,7 +425,9 @@ export function buildCheckoutRows({
       lots: b.lots,
       plantsTotal: b.total,
       shippingCharge,
-      shippingNote: shippingCharge === null ? profile.shipping.trim() || null : null,
+      // The room's words only stand in while they are not one flat amount. A flat line
+      // typed into the profile after a tiered sale closed is not this buyer's charge.
+      shippingNote: shippingCharge === null && flat === null ? profile.shipping.trim() || null : null,
       totalOwed: b.total + (shippingCharge ?? 0),
       totalKnown: shippingCharge !== null,
       response,
@@ -630,9 +590,15 @@ export function shippedMessage(r: Pick<CheckoutRow, 'buyer' | 'lots' | 'tracking
   ]);
 }
 
-/** The profile a payment reminder reads its shipping line from: no shipping for pickup, the typed amount for a tiered room. */
-export function profileForReminder(row: Pick<CheckoutRow, 'pickup' | 'shippingCharge'>, room: Profile): Profile {
+/**
+ * The profile a payment reminder reads its shipping line from, carrying the row's resolved
+ * charge and nothing else: no shipping for pickup, the resolved amount whenever it is known
+ * (a typed charge over a flat room, and a closed sale's kept charge over a profile changed
+ * since), and while it is unknown the room's own words when they name no flat amount, or
+ * plain words saying so. The reminder can never add up money the resolver did not resolve.
+ */
+export function profileForReminder(row: Pick<CheckoutRow, 'pickup' | 'shippingCharge' | 'shippingNote'>, room: Profile): Profile {
   if (row.pickup) return { ...room, shipping: '' };
-  if (row.shippingCharge !== null && flatShipping(room.shipping) === null) return { ...room, shipping: `$${row.shippingCharge} flat` };
-  return room;
+  if (row.shippingCharge !== null) return { ...room, shipping: `$${row.shippingCharge} flat` };
+  return { ...room, shipping: row.shippingNote && flatShipping(row.shippingNote) === null ? row.shippingNote : 'to be confirmed' };
 }

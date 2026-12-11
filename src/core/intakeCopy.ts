@@ -1,7 +1,7 @@
 /** The words of the claim intake: screenshots and the clipboard. Plain words, US spelling, no dashes. */
 export const INTAKE_COPY = {
   screenshots: 'Read claims from screenshots',
-  screenshotsNote: 'Pick the screenshots of the comments in order, top of the thread first. Claims are read on your phone and never leave it.',
+  screenshotsNote: 'Pick the screenshots of the comments in order, top of the thread first. Screenshots are read on your phone. The claim text you save can go in your optional Drive backup on iPhone and iPad, or in an export you make.',
   clipboard: 'Read claims from clipboard',
   clipboardNote: 'You copied a comment thread. One tap reads it.',
   reading: 'Reading the screenshots',

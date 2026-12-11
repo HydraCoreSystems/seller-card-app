@@ -36,7 +36,7 @@ export default function MoneyScreen() {
     );
   }
 
-  const m = saleMoney(sale, store.records, store.plants);
+  const m = saleMoney(sale, store.records, store.plants, store.profile);
   const setCost = (plantId: string, cost: number | null) => {
     const p = store.plants.find((x) => x.id === plantId);
     if (p) store.savePlant({ ...p, cost });

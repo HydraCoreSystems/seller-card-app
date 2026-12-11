@@ -31,6 +31,8 @@ export default function PlantScreen() {
   });
 
   const canSave = draft.name.trim() !== '' || draft.noid;
+  // Empty means no cost entered. A refused amount blocks the save instead of quietly becoming none.
+  const badCost = store.pro && costText.trim() !== '' && parsePrice(costText) === null;
   const memory = lastSold(store.records, draft.name, draft.noid);
   const room = store.profile;
   // Lots in a sale keep pointing at the photo, so only remove photos no sale uses.
@@ -96,7 +98,7 @@ export default function PlantScreen() {
     <>
       <Stack.Screen options={{ title: isNew ? 'Add item' : 'Edit item' }} />
       <Screen
-        footer={<Button title={isNew ? 'Save and make card' : 'Save'} disabled={!canSave} onPress={save} />}
+        footer={<Button title={isNew ? 'Save and make card' : 'Save'} disabled={!canSave || badCost} onPress={save} />}
       >
         <PlantFields
           draft={draft}
@@ -106,6 +108,7 @@ export default function PlantScreen() {
           memory={memory ? priceMemoryLine(memory) : null}
         />
         {store.pro ? <Field label="What it cost you" value={costText} onChangeText={setCostText} placeholder="4" keyboardType="decimal-pad" hint={COST_HINT} /> : null}
+        {badCost ? <Note tone="warn">That cost isn’t an amount the app can read, so nothing is saved yet. Type it like 12.50, or leave it empty.</Note> : null}
         <Choice<SaleKind>
           label="Sell it as"
           value={kind}

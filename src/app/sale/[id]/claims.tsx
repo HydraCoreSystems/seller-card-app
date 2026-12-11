@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { buyerHistory, buyerKey, historyLine } from '../../../core/buyers';
-import { cleanMentions, showTime, type Claim } from '../../../core/claims';
+import { cleanMentions, isQuestionComment, showTime, type Claim } from '../../../core/claims';
 import { priceIn } from '../../../core/rundown';
 import { formatPrice, plantDisplayName } from '../../../core/text';
 import type { Lot } from '../../../core/types';
@@ -234,6 +234,8 @@ export default function ClaimsScreen() {
       {report?.lots.map((entry) => {
         const lot = lotFor(entry.lot);
         const done = lot ? lotRecorded(store.records, sale.id, lot) : undefined;
+        const questions = entry.others.filter((o) => isQuestionComment(o.body));
+        const alsoSaid = entry.others.filter((o) => !isQuestionComment(o.body));
         return (
           <Panel key={entry.lot}>
             <Text style={{ fontSize: 16, fontWeight: '700', color: colors.ink, marginBottom: 4 }}>
@@ -261,10 +263,20 @@ export default function ClaimsScreen() {
                 <Text style={{ textDecorationLine: 'line-through' }}>{c.author}</Text> took it back
               </Text>
             ))}
-            {entry.others.length ? (
+            {questions.length ? (
+              <View style={{ marginTop: 8, borderTopWidth: 1, borderColor: colors.line, paddingTop: 6 }}>
+                <Text style={{ color: colors.soft, fontSize: 12, marginBottom: 2 }}>Questions waiting for an answer</Text>
+                {questions.map((o) => (
+                  <Text key={`q${o.index}`} style={{ color: colors.soft, fontSize: 13 }}>
+                    {o.author}: {cleanMentions(o.body)}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+            {alsoSaid.length ? (
               <View style={{ marginTop: 8, borderTopWidth: 1, borderColor: colors.line, paddingTop: 6 }}>
                 <Text style={{ color: colors.soft, fontSize: 12, marginBottom: 2 }}>Also said under this lot</Text>
-                {entry.others.map((o) => (
+                {alsoSaid.map((o) => (
                   <Text key={`o${o.index}`} style={{ color: colors.soft, fontSize: 13 }}>
                     {o.author}: {cleanMentions(o.body)}
                   </Text>
@@ -277,8 +289,8 @@ export default function ClaimsScreen() {
 
       {report?.unplaced.length ? (
         <>
-          <H>Couldn't place these</H>
-          <Note>They read like claims or take backs, but the app can't tell which lot they mean.</Note>
+          <H>Couldn&apos;t place these</H>
+          <Note>They read like claims or take backs, but the app can&apos;t tell which lot they mean.</Note>
           {report.unplaced.map((c) => (
             <Panel key={c.index}>
               <Text style={{ fontWeight: '600', color: colors.ink }}>{c.author}{c.timeHint ? `  (${showTime(c.timeHint)})` : ''}</Text>

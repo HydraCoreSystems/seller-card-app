@@ -12,6 +12,7 @@
  * Two kinds of paste are read: a thread copied from Facebook, and a connector export
  * with "[n] Name | time" headers and indented "Reply:" lines.
  */
+import { unicodeNameKey } from './buyers';
 
 export interface ThreadComment {
   /** Position in the thread as pasted, from 0. */
@@ -99,8 +100,9 @@ const CONNECTOR_TOP = /^\[\d+\]\s+(.+?)\s+\|\s+(\S+)\s*$/;
 const CONNECTOR_REPLY = /^Reply:\s+(.+?)\s+\|\s+(\S+)\s*$/;
 const UNKNOWN_AUTHOR = /^\(author name not returned.*\)$/i;
 
+/** The same name key shipping and totals use, in any alphabet, so two buyers never merge into one person. */
 function norm(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return unicodeNameKey(s);
 }
 
 /** "@[1738965192:2048:Phil Achleman] sold" reads as "@Phil Achleman sold". */
@@ -379,9 +381,6 @@ export function arrivedBefore(a: Claim, b: Claim): number {
 
 const LOT_HEAD = /^(?:lot\s*#?\s*(\d+)|#\s*(\d+)\b|(\d+)\s*[.):])/i;
 const PRICED = /\$\s?\d/;
-const CLAIM_WORD = /\b(?:claim(?:ed|ing)?|sold|mine|dibs|i(?:'|’)?ll take(?: it)?|i will take|take it|want it)\b|^c$/i;
-const BACKUP_WORD = /\b(?:next|backup|back up)\b/i;
-const RELEASE_WORD = /\b(?:un ?claim(?:ed|ing)?|release[ds]?|releasing|never ?mind|nvm|cancel(?:led)?|pass(?:ing)?|do(?:n'?t|n’t| not) want|wrong one)\b/i;
 
 /** The lot a seller's comment introduces, like "Lot 4: Hoya kerrii". */
 export function lotHeading(body: string): number | null {
@@ -394,25 +393,189 @@ function isBareLotList(body: string): boolean {
   return /^[\s#\d,&+]*(?:and[\s#\d,&+]*)*$/i.test(body) && /\d/.test(body);
 }
 
-/** Lot numbers a buyer names in a comment. */
-export function lotsNamed(body: string, maxLot?: number): number[] {
-  const found: number[] = [];
-  const ok = (n: number) => n >= 1 && (maxLot === undefined || n <= maxLot) && !found.includes(n);
-  const text = body.replace(/\$\s*\d+(?:\.\d+)?/g, ' ');
-  for (const m of text.matchAll(/(?:lot\s*#?\s*|#\s*)(\d+)/gi)) {
-    const n = Number(m[1]);
-    if (ok(n)) found.push(n);
-  }
-  if (found.length === 0 && intentOf(text) !== null) {
-    for (const m of text.matchAll(/(?<![\w.])(\d{1,3})(?![\w.%])/g)) {
-      const n = Number(m[1]);
-      if (ok(n)) found.push(n);
-    }
-  }
-  return found;
+type Intent = 'claim' | 'backup' | 'release' | null;
+type Act = Exclude<Intent, null>;
+
+/*
+ * Intent is read by clause, never by any word anywhere. A comment is split at its commas and sentences, each
+ * clause is asked what act it performs, and ordinary words that only look like acts are set aside first:
+ * "next Friday" and "next day shipping" are times, not a buyer asking to be next, "could not pass this up"
+ * is the opposite of passing, and "do not want to miss it" wants the lot very much. A question clause never
+ * performs an act, so "Is lot 3 sold?" claims nothing, while a claim clause beside a question still claims:
+ * "Sold, if you have at least insulation! Maybe a heat pack?" The last genuine act in a comment is its act,
+ * so "claim lot 3, actually never mind" takes the claim back and "never mind, claim lot 3" claims. Inside
+ * one clause a release word qualifies a claim word ("release my claim", "wrote sold on the wrong one") and
+ * a backup word qualifies one too ("next sold", "sold next").
+ *
+ * Conditional claims keep the behaviour they have always had. "Claim lot 3 if shipping is free" and "claim
+ * if Jane passes" count as claims: the clause before the condition is the act, and words inside the
+ * condition, like another buyer releasing, are not the speaker's act. Changing that needs a ruling first.
+ */
+
+interface Clause {
+  text: string;
+  /** The clause was closed by a question mark. */
+  asked: boolean;
+  /** Where the clause sits in the comment as written. */
+  at: number;
+  end: number;
 }
 
-type Intent = 'claim' | 'backup' | 'release' | null;
+function clausesOf(words: string): Clause[] {
+  const text = words.replace(/’/g, "'");
+  const out: Clause[] = [];
+  let at = 0;
+  for (const m of text.matchAll(/[.!?;,:]+|\n+|\s+\bbut\b\s+|\s+[-–—]\s+/gi)) {
+    out.push({ text: text.slice(at, m.index).toLowerCase(), asked: m[0].includes('?'), at, end: m.index });
+    at = m.index + m[0].length;
+  }
+  out.push({ text: text.slice(at).toLowerCase(), asked: false, at, end: text.length });
+  return out.filter((c) => c.text.trim());
+}
+
+/** A clause with its greeting and filler taken off, so its first real word can be read. */
+function opening(text: string): string {
+  let t = text.trim();
+  for (let guard = 0; guard < 4; guard += 1) {
+    const next = t.replace(/^(?:hey|hi|hello|so|and|well|ok|okay|sorry|please|thanks|thank you)\b\s*/, '');
+    if (next === t) break;
+    t = next;
+  }
+  return t;
+}
+
+/** A question, with or without its question mark: "is lot 3 sold", "can I claim it", "any more of these". */
+function isQuestion(clause: Clause): boolean {
+  if (clause.asked) return true;
+  const t = opening(clause.text);
+  if (/^(?:do not|don't|dont|have to|had to)\b/.test(t)) return false;
+  return (
+    /^(?:is|are|was|were|does|did|has|have|had|who|when|where|why)\b/.test(t) ||
+    /^(?:can|could|would|will|do)\s+(?:i|you|we|it|this|that|he|she|they|there|someone|anyone|anybody)\b/.test(t) ||
+    /^(?:what|how)\s+(?:is|are|was|were|do|does|did|can|could|would|much|many|about|long)\b/.test(t) ||
+    /^any\s+(?:more|chance|left|of)\b/.test(t)
+  );
+}
+
+/**
+ * True when any clause of a comment asks a question, by the same clause logic that keeps a
+ * question from claiming. The claims screen uses it to set questions waiting for an answer
+ * apart from other talk; a comment that claimed as well is in the queue, never in that talk.
+ */
+export function isQuestionComment(body: string): boolean {
+  return clausesOf(spoken(body, [])).some(isQuestion);
+}
+
+/**
+ * True when the word at this place is said not to happen: "could not pass this up", "don't cancel", "no
+ * backup needed", "not going to claim". Only a negation standing right at the word counts, so "no wait,
+ * claim" and "can't wait to claim" still claim.
+ */
+function negatedAt(text: string, at: number): boolean {
+  return /(?:\b(?:not|never|cannot|can't|cant|couldn't|couldnt|won't|wont|don't|dont|didn't|isn't|ain't|no longer)(?:\s+(?:going to|gonna|want to|be|really|actually|a|the|my))?|\bno)\s*$/.test(
+    text.slice(0, at),
+  );
+}
+
+/** True when a pattern lands somewhere in the clause that the check accepts. */
+function lands(text: string, pattern: RegExp, ok: (m: RegExpExecArray) => boolean = () => true): boolean {
+  for (const m of text.matchAll(pattern)) {
+    if (!negatedAt(text, m.index) && ok(m)) return true;
+  }
+  return false;
+}
+
+const before = (text: string, m: RegExpExecArray) => text.slice(0, m.index);
+const after = (text: string, m: RegExpExecArray) => text.slice(m.index + m[0].length);
+
+/** "I said sold earlier" reports a claim word; it does not say it again. */
+const reported = (text: string, m: RegExpExecArray) => /\b(?:said|wrote|typed|put|saying|word)\s+$/.test(before(text, m));
+
+/** Times and other things "next" can mean when nobody is asking to be next in line. */
+const NEXT_THING =
+  /^\s+(?:day|week|month|year|time|sale|round|batch|post|morning|afternoon|evening|night|weekend|hour|minute|spring|summer|fall|autumn|winter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|shipping|thing|step)\b/;
+
+/** "Next" only when being next is the act: "next", "next please", "sold next", "put me next for lot 3". */
+function asksNext(text: string): boolean {
+  return lands(text, /\bnext\b/g, (m) => {
+    const rest = after(text, m);
+    const head = before(text, m);
+    if (NEXT_THING.test(rest)) return false;
+    // "claim the next lot" names the lot after this one. "next lot 3" asks to be next on lot 3.
+    if (/\bthe\s+$/.test(head) && /^\s+(?:lot|item|plant|one)\b(?!\s*#?\s*\d)/.test(rest)) return false;
+    if (/\b(?:pay|paid|ship|shipping|see|talk|send)\s+(?:you\s+|it\s+)?$/.test(head) && !rest.trim()) return false;
+    if (!opening(head)) return true;
+    if (/^\s*(?:please|in line|up|if|for|on|sold|claim|mine|dibs|thanks|thank you)?\s*$/.test(rest)) return true;
+    if (/^\s+(?:please|in line|sold|claim|mine|dibs|lot\s*#?\s*\d|#\s*\d|\d)/.test(rest)) return true;
+    return /\b(?:sold|claim|claimed|mine|dibs|me|be|am|i|please|want|backup|back up)\s+$/.test(head);
+  });
+}
+
+/** "Pass" only when passing is the act, never "could not pass this up" or "pass the word". */
+function passes(text: string): boolean {
+  return lands(text, /\bpass(?:ing)?\b/g, (m) => {
+    const rest = after(text, m);
+    if (/^\s+(?:the\s+(?:word|salt)|along|by|through|out|around)\b/.test(rest)) return false;
+    if (/^\s*(?:please|sorry|thanks|thank you|for now)?\s*$/.test(rest)) return true;
+    if (/^\s+(?:on|this|it|that|lot|#|\d|please|up)\b/.test(rest)) return true;
+    return /\b(?:i|i'll|will|am|sorry|just|please|gonna|going to|have to|need to|must|actually)\s+$/.test(before(text, m));
+  });
+}
+
+/** Every act one clause performs, with the words that only look like acts already set aside. */
+function actsOf(text: string): Set<Act> {
+  const acts = new Set<Act>();
+
+  const releases =
+    lands(text, /\bwrong one\b/g) ||
+    lands(text, /\b(?:un ?claim(?:ed|ing)?|releasing|release[ds]?|cancel(?:led|ed|ing|ling)?)\b/g, (m) =>
+      !/^\s+(?:date|day|party)\b/.test(after(text, m)),
+    ) ||
+    lands(text, /\b(?:never ?mind|nvm)\b/g, (m) => !/^\s+the\s+(?:price|shipping|cost|mess)\b/.test(after(text, m))) ||
+    // "Do not want this one" takes a claim back. "Do not want to miss it" is a buyer hurrying to claim.
+    /\b(?:don't|dont|do not|no longer)\s+want\s+(?:it|this|that|them|these|those|any|the\s+(?:lot|item|plant|one)|lot|#|\d|anymore)\b/.test(text) ||
+    /\b(?:don't|dont|do not)\s+want\s*$/.test(text.trim()) ||
+    passes(text);
+  if (releases) acts.add('release');
+
+  if (lands(text, /\bback ?up\b/g) || asksNext(text)) acts.add('backup');
+
+  const claims =
+    lands(text, /\bclaim(?:ed|ing)?\b/g, (m) => {
+      if (reported(text, m) || /^\s+(?:rules|word|process|order|form|check)\b/.test(after(text, m))) return false;
+      // "I claimed it by mistake" explains a take back; the claiming is over.
+      return !(m[0] === 'claimed' && /\b(?:yesterday|earlier|before|by mistake|accidentally|wrong)\b/.test(text));
+    }) ||
+    lands(text, /\bsold\b/g, (m) => {
+      if (reported(text, m) || /^\s+(?:out|yesterday|already)\b/.test(after(text, m))) return false;
+      if (/^\s+to\s+(?!me\b)/.test(after(text, m))) return false;
+      // "Lot 3 is sold" and "I sold mine" report a sale. A buyer claiming says "sold" on its own.
+      return !/\b(?:is|was|are|were|been|already|got|gets|it|that|this|i|we|you|he|she|they)\s+$/.test(before(text, m));
+    }) ||
+    lands(text, /\bmine\b/g, (m) => !/^\s+(?:is|was|has|arrived|came|looks|died)\b/.test(after(text, m))) ||
+    lands(text, /\bdibs\b/g) ||
+    lands(text, /\b(?:i'?ll take|i will take|take it|want it)\b/g, (m) => !/\b(?:you|they|he|she)\s+$/.test(before(text, m)));
+  if (claims) acts.add('claim');
+
+  return acts;
+}
+
+/** What one clause does, or nothing when it asks a question or only talks. */
+function clauseIntent(clause: Clause): Intent {
+  if (isQuestion(clause)) return null;
+  let text = clause.text.trim();
+  // A condition of its own performs nothing, apart from an act said after it with no comma:
+  // "if shipping is free claim lot 3". Another buyer cancelling inside it is never this buyer's release.
+  if (/^(?:if|unless)\b/.test(opening(text))) {
+    const acts = actsOf(text);
+    return acts.has('backup') ? 'backup' : acts.has('claim') ? 'claim' : null;
+  }
+  // "Claim if they release it" and "next if they cancel": the act stands before the condition.
+  const condition = text.match(/\b(?:if|unless)\b/)?.index ?? 0;
+  if (condition > 0 && actsOf(text.slice(0, condition)).size) text = text.slice(0, condition);
+  const acts = actsOf(text);
+  return acts.has('release') ? 'release' : acts.has('backup') ? 'backup' : acts.has('claim') ? 'claim' : null;
+}
 
 /**
  * Letters a phone recognizer swaps for each other, folded to one shape. "so1d", "soId" and "sold" all fold the
@@ -454,10 +617,125 @@ function misreadIntent(words: string): Intent {
 }
 
 function intentOf(words: string): Intent {
-  if (RELEASE_WORD.test(words)) return 'release';
-  if (BACKUP_WORD.test(words)) return 'backup';
-  if (CLAIM_WORD.test(words) || isBareLotList(words)) return 'claim';
-  return misreadIntent(words);
+  if (/^c$/i.test(words.trim()) || isBareLotList(words)) return 'claim';
+  const clauses = clausesOf(words);
+  const said = clauses
+    .map((clause) => ({ clause, intent: clauseIntent(clause) }))
+    .filter((s): s is { clause: Clause; intent: Act } => s.intent !== null);
+  if (!said.length) return misreadIntent(clauses.filter((c) => !isQuestion(c)).map((c) => c.text).join(' '));
+  let act = said[0];
+  for (const next of said.slice(1)) {
+    // "Next, sold lot 3" is one backup said in two short breaths, the same as "next sold". A buyer who
+    // changes their mind says so: "next, actually claim lot 3" claims.
+    const terse = (s: typeof act) => s.clause.text.trim().split(/\s+/).length <= 5;
+    const reversal = /\b(?:actually|wait|instead|scratch|changed my mind)\b/.test(next.clause.text);
+    if (act.intent === 'backup' && next.intent === 'claim' && terse(act) && terse(next) && !reversal) continue;
+    act = next;
+  }
+  return act.intent;
+}
+
+/*
+ * Lot numbers are read as lot lists only. A named list ("lot 3 and 4", "#3, 4 and 5") and a bare list
+ * standing at its act word ("claim 3 and 7", "3 and 4 mine", a bare "3, 4") name lots. A number anywhere
+ * else is a size, a price, a count or a time: "claim 3, will pay in 24 hours" is lot 3 alone, and so is
+ * "claim 3, love a 2 inch pot". A list stops at the first word that is not part of it, and a number carrying
+ * a unit ("24 hours", "2 inch", "5 leaves") is never a lot in a bare list.
+ */
+
+interface FoundLot {
+  lot: number;
+  at: number;
+}
+
+const UNIT_AFTER =
+  /^(?:\s*(?:%|")|\s+(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|inch(?:es)?|cm|mm|leaves|leaf|dollars?|bucks|percent|am|pm|stars?|plants?|items?|pots?|cuttings?|seeds?)\b)/i;
+const LOT_NUMBER = String.raw`(\d{1,3})(?![\d\w%]|\.\d)`;
+const LIST_NEXT = new RegExp(
+  String.raw`^\s*(?:,\s*(?:and\s+|&\s*)?|and\s+|&\s*|\+\s*|\s+)(?:(?:lots?|items?|number)\s*#?\s*|#\s*)?` + LOT_NUMBER,
+  'i',
+);
+
+/** The rest of a lot list after its first number, and where the list ends. */
+function listRest(text: string, from: number): { lots: FoundLot[]; end: number } {
+  const lots: FoundLot[] = [];
+  let at = from;
+  for (;;) {
+    const m = text.slice(at).match(LIST_NEXT);
+    if (!m) break;
+    const end = at + m[0].length;
+    if (UNIT_AFTER.test(text.slice(end))) break;
+    lots.push({ lot: Number(m[1]), at: end - m[1].length });
+    at = end;
+  }
+  return { lots, end: at };
+}
+
+const ACT_WORD =
+  /\b(?:un ?claim(?:ed|ing)?|claim(?:ed|ing)?|sold|mine|dibs|next|back ?up|releasing|release[ds]?|never ?mind|nvm|cancel(?:led|ed|ing|ling)?|pass(?:ing)?|i'?ll take|i will take|take it|want it|(?:don't|dont|do not|no longer)\s+want|wrong one)\b/gi;
+const AT_ACT = new RegExp(String.raw`^\s*[:,!]?\s*(?:please\s+)?(?:(?:on|for)\s+)?(?:this\s+one\s+)?` + LOT_NUMBER, 'i');
+
+/** The lot lists in one stretch of words. Bare lists count only when the stretch performs an act. */
+function lotsIn(text: string, intent: Intent, maxLot?: number): number[] {
+  const found: FoundLot[] = [];
+
+  for (const m of text.matchAll(/\b(?:lots?|items?|number)\s*#?\s*(\d+)|#\s*(\d+)/gi)) {
+    const digits = m[1] ?? m[2];
+    const end = m.index + m[0].length;
+    found.push({ lot: Number(digits), at: end - digits.length }, ...listRest(text, end).lots);
+  }
+
+  if (intent !== null) {
+    if (isBareLotList(text)) {
+      for (const m of text.matchAll(/\d{1,3}(?![\d\w%]|\.\d)/g)) found.push({ lot: Number(m[0]), at: m.index });
+    } else {
+      // A bare list standing after its act word: "claim 3 and 7", "pass on 3", "mine please 3".
+      for (const m of text.matchAll(ACT_WORD)) {
+        const rest = text.slice(m.index + m[0].length).match(AT_ACT);
+        if (!rest) continue;
+        const end = m.index + m[0].length + rest[0].length;
+        if (UNIT_AFTER.test(text.slice(end))) continue;
+        found.push({ lot: Number(rest[1]), at: end - rest[1].length }, ...listRest(text, end).lots);
+      }
+      // A bare list opening a clause, with its act word right after it: "3 and 4 mine".
+      for (const m of text.matchAll(new RegExp(String.raw`(?:^|[.!?;:\n]\s*|,\s*)` + LOT_NUMBER, 'g'))) {
+        const end = m.index + m[0].length;
+        if (UNIT_AFTER.test(text.slice(end))) continue;
+        const rest = listRest(text, end);
+        if (!/^\s+(?:mine|sold|claim|next|dibs|please|backup|release|pass)\b/i.test(text.slice(rest.end))) continue;
+        found.push({ lot: Number(m[1]), at: end - m[1].length }, ...rest.lots);
+      }
+      // A claim word the recognizer misread, like "so1d 3", still carries its bare lot.
+      if (!found.length && misreadIntent(text)) {
+        const m = text.match(new RegExp(String.raw`(?<![\w.])` + LOT_NUMBER));
+        if (m && !UNIT_AFTER.test(text.slice(m.index! + m[0].length))) {
+          found.push({ lot: Number(m[1]), at: m.index! + m[0].length - m[1].length }, ...listRest(text, m.index! + m[0].length).lots);
+        }
+      }
+    }
+  }
+
+  const lots: number[] = [];
+  for (const f of found.sort((a, b) => a.at - b.at)) {
+    if (f.lot >= 1 && (maxLot === undefined || f.lot <= maxLot) && !lots.includes(f.lot)) lots.push(f.lot);
+  }
+  return lots;
+}
+
+/** Lot numbers a buyer names in a comment. */
+export function lotsNamed(body: string, maxLot?: number): number[] {
+  const text = body.replace(/’/g, "'").replace(/\$\s*\d+(?:\.\d+)?/g, (m) => ' '.repeat(m.length));
+  const intent = intentOf(text);
+  if (intent === null) return lotsIn(text, null, maxLot);
+  // A lot only asked about is not claimed beside the lot that is: "Is lot 3 sold? Claim lot 4" is lot 4
+  // alone. When the act names no lot of its own, the lot in the question is the one meant: "Is lot 3
+  // sold? Claim" claims lot 3.
+  let spoken = text;
+  for (const clause of clausesOf(text)) {
+    if (isQuestion(clause)) spoken = spoken.slice(0, clause.at) + ' '.repeat(clause.end - clause.at) + spoken.slice(clause.end);
+  }
+  const lots = lotsIn(spoken, intent, maxLot);
+  return lots.length ? lots : lotsIn(text, intent, maxLot);
 }
 
 /**
@@ -511,8 +789,9 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
     return auto;
   };
 
-  const claims: Claim[] = [];
-  const releases: Claim[] = [];
+  // One event per act per lot, settled lot by lot in arrival order below. The place an event was read in
+  // only separates events from the very same comment, which the arrival rule rightly calls one moment.
+  const events: { claim: Claim; act: Act; read: number }[] = [];
   const unplaced: ThreadComment[] = [];
   const others = new Map<number, ThreadComment[]>();
   let section = 0;
@@ -536,12 +815,17 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
 
     const words = withoutReplyName(spoken(c.body, names), replyNames);
     const intent = c.fromSeller ? null : intentOf(words);
+    const maxLot = options.maxLot ?? (used.size ? Math.max(...used) : undefined);
     if (!intent) {
-      if (here > 0) others.set(here, [...(others.get(here) ?? []), c]);
+      // Talk and questions wait where the seller can read them. A buyer who names a lot is read under that
+      // lot even standing in the open thread, so "Is lot 3 sold?" waits under lot 3 and claims nothing.
+      const named = c.fromSeller ? [] : lotsNamed(words, maxLot);
+      for (const lot of named.length ? named : here > 0 ? [here] : []) {
+        others.set(lot, [...(others.get(lot) ?? []), c]);
+      }
       continue;
     }
 
-    const maxLot = options.maxLot ?? (used.size ? Math.max(...used) : undefined);
     let lots = lotsNamed(words, maxLot);
     if (lots.length === 0 && here > 0) lots = [here];
     if (lots.length === 0) {
@@ -558,7 +842,7 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
         section: here,
         text: words,
       };
-      (intent === 'release' ? releases : claims).push(claim);
+      events.push({ claim, act: intent, read: events.length });
     }
   }
 
@@ -572,20 +856,42 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
     return e;
   };
   for (const lot of used) entry(lot);
+  for (const lot of others.keys()) entry(lot);
 
-  for (const claim of claims) {
-    const e = entry(claim.lot);
-    if (e.queue.some((q) => norm(q.author) === norm(claim.author))) continue;
-    e.queue.push(claim);
+  /*
+   * One event list per lot, in arrival order, then claim, backup, release and reclaim applied in that
+   * order. The comparator and the no tie rule are the ones above, exactly: the first claim to arrive wins
+   * because the clock says so, and nothing here is a judgment call. Settling time first is what lets a
+   * duplicate keep its earliest arrival rather than its first paste position, a release timed after a
+   * claim take it back even pasted before it, a reclaim after a release count from the reclaim, and a
+   * backup who then claims count as a claim from the claim time. A claim already live is never demoted by
+   * a later "next" from the same buyer, and a release with nothing live to take back is shown unplaced
+   * instead of guessed at.
+   */
+  const byIndex = new Map(comments.map((c) => [c.index, c]));
+  const lotsOfEvents = new Map<number, typeof events>();
+  for (const event of events) {
+    lotsOfEvents.set(event.claim.lot, [...(lotsOfEvents.get(event.claim.lot) ?? []), event]);
   }
-  for (const r of releases) {
-    const e = entry(r.lot);
-    const i = e.queue.findIndex((q) => norm(q.author) === norm(r.author) && q.commentIndex < r.commentIndex);
-    if (i >= 0) e.released.push(...e.queue.splice(i, 1));
-    else {
-      const c = comments[r.commentIndex];
-      if (!unplaced.includes(c)) unplaced.push(c);
+  for (const [lot, lotEvents] of lotsOfEvents) {
+    const e = entry(lot);
+    const live = new Map<string, Claim>();
+    for (const event of lotEvents.sort((a, b) => arrivedBefore(a.claim, b.claim) || a.read - b.read)) {
+      const key = norm(event.claim.author);
+      const held = live.get(key);
+      if (event.act === 'release') {
+        if (held) {
+          live.delete(key);
+          e.released.push(held);
+        } else {
+          const c = byIndex.get(event.claim.commentIndex);
+          if (c && !unplaced.includes(c)) unplaced.push(c);
+        }
+      } else if (!held || (held.kind === 'backup' && event.act === 'claim')) {
+        live.set(key, event.claim);
+      }
     }
+    e.queue = [...live.values()];
   }
   unplaced.sort((a, b) => a.index - b.index);
 

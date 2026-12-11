@@ -2,7 +2,7 @@
 export const BACKUP_TITLE = 'Backup to your Google Drive';
 
 export const BACKUP_INTRO =
-  'Skrybix keeps a copy of your items, sales, records, costs and settings in a folder called Skrybix in your own Google Drive. Connect once, and it backs up by itself after each sale and while you use the app. If you get a new phone, connect the same Google account and everything comes back. Photos stay on your phone and are not copied to Drive.';
+  'Skrybix keeps a copy of your profile, items, sales, records, buyer notes, costs and templates in a folder called Skrybix in your own Google Drive. Connect once, and it backs up by itself after each sale and while you use the app. If you get a new phone, connect the same Google account and that copy comes back. Photos stay on your phone and are not copied to Drive.';
 
 export const BACKUP_PRIVACY =
   'The copy lives in your Drive, under your Google account. Skrybix can only see the files it made itself, nothing else in your Drive. There is no server of ours and no copy on our side.';
@@ -21,3 +21,4 @@ export const BACKUP_RETRY = 'Could not reach Google Drive. Skrybix will try agai
 export const BACKUP_SAMPLE = 'Backups wait while the sample sale is open.';
 
 export const BACKUP_POINT = 'Automatic backup to your own Google Drive, and a one step restore on a new phone.';
+

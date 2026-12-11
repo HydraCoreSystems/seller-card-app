@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Text } from 'react-native';
-import { summary } from '../core/backup';
+import { backupGate, summary } from '../core/backup';
 import {
   BACKUP_ASK,
   BACKUP_INTRO,
@@ -21,18 +21,19 @@ export default function BackupScreen() {
   const store = useStore();
   const b = useBackup();
   const working = b.status === 'working';
+  const gate = backupGate(b.available, store.pro);
 
   return (
     <Screen footer={<Button kind="secondary" title="Done" onPress={() => router.back()} />}>
       <H>{BACKUP_TITLE}</H>
-      {!store.pro ? (
+      {gate === 'notHere' ? (
+        <Note>{BACKUP_NOT_HERE}</Note>
+      ) : gate === 'pro' ? (
         <Panel>
           <Note>{BACKUP_INTRO}</Note>
           <Note>Automatic backup is part of Skrybix Pro.</Note>
           <Button title="See Skrybix Pro" onPress={() => router.push('/paywall')} />
         </Panel>
-      ) : !b.available ? (
-        <Note>{BACKUP_NOT_HERE}</Note>
       ) : !b.email ? (
         <>
           <Note>{BACKUP_INTRO}</Note>

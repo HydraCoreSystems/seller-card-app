@@ -59,7 +59,11 @@ describe('season totals', () => {
 
   it('says when tiered shipping went uncounted', () => {
     expect(hasUncountedShipping(records, sales)).toBe(true);
-    expect(hasUncountedShipping(records.filter((r) => r.saleId !== 'oct30'), sales)).toBe(false);
+    // Taking the tiered sale out still leaves the paid old sale, which kept no shipping
+    // charge of its own: known only while the profile flat amount stands in for it.
+    const noTiered = records.filter((r) => r.saleId !== 'oct30');
+    expect(hasUncountedShipping(noTiered, sales, 6)).toBe(false);
+    expect(hasUncountedShipping(noTiered, sales)).toBe(true);
   });
 });
 

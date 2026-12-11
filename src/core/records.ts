@@ -1,3 +1,4 @@
+import { unicodeNameKey } from './buyers';
 import { formatLongDate, formatPrice } from './text';
 import type { SaleRecord } from './types';
 
@@ -19,8 +20,11 @@ export interface PriceMemory {
   date: string;
 }
 
-/** A plant name with case, spaces and punctuation set aside, so "Krimson-Queen" finds "krimson queen". */
-export const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+/**
+ * A plant name with case, spaces and punctuation set aside, so "Krimson-Queen" finds "krimson queen", in any
+ * alphabet, so two different names outside the Latin alphabet never merge into one empty key.
+ */
+export const nameKey = (name: string) => unicodeNameKey(name);
 
 /**
  * The last price a plant name sold for, and when. NOIDs and blank names have no memory, since two

@@ -15,7 +15,9 @@ function esc(s: string): string {
 
 const usd = (n: number | null) => formatPrice(n) || '$0';
 
-/** Pieces of the invoice as plain text, so the content is tested without the page around it. */
+/** Pieces of the invoice as plain text, so the content is tested without the page around it.
+ * The row arrives with its shipping already resolved by the one resolver in shipping.ts,
+ * through buildCheckoutRows; the invoice adds up no money of its own. */
 export interface InvoiceContent {
   heading: string;
   sellerLines: string[];

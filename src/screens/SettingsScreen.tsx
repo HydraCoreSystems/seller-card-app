@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Text, View } from 'react-native';
-import type { BackupData } from '../core/backup';
+import { backupGate, type BackupData } from '../core/backup';
 import { PRIVACY_URL, SKRYBIX_GUIDE_URL, originLine } from '../core/brand';
 import { EXPORT_FILE_NAME, exportText } from '../core/dataTools';
 import { TERMS_URL } from '../core/entitlement';
@@ -66,6 +66,12 @@ export default function SettingsScreen() {
     buyerNotes: store.buyerNotes, leftoversDone: store.leftoversDone, templates: store.templates,
   };
   const doExport = () => shareTextFile(EXPORT_FILE_NAME, exportText(data, { now: Date.now(), pro: store.pro }), 'application/json').catch(() => setNote('The file could not be made.'));
+  const doRecoveryExport = () =>
+    shareTextFile(
+      'skrybix-recovery.json',
+      JSON.stringify({ app: 'skrybix', kept: store.quarantinedData, unreadableKeys: store.unreadableKeys }, null, 2),
+      'application/json',
+    ).catch(() => setNote('The file could not be made.'));
   const doRestore = async () => {
     const text = await pickDataText().catch(() => null);
     if (!text) return;
@@ -159,13 +165,13 @@ export default function SettingsScreen() {
 
       <H>{C.backupTitle}</H>
       <Panel>
-        {!store.pro ? (
+        {backupGate(backup.available, store.pro) === 'notHere' ? (
+          <Note>{C.backupNotHere}</Note>
+        ) : backupGate(backup.available, store.pro) === 'pro' ? (
           <>
             <Note>{C.backupProNote}</Note>
             <Button title="See Skrybix Pro" onPress={() => router.push('/paywall')} />
           </>
-        ) : !backup.available ? (
-          <Note>{C.backupNotHere}</Note>
         ) : backup.email ? (
           <>
             <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 16 }}>{C.backupOn}</Text>
@@ -195,6 +201,22 @@ export default function SettingsScreen() {
           <Button kind="secondary" title={C.restoreButton} disabled={store.sample} onPress={doRestore} style={{ flex: 1 }} />
         </Row>
         {store.sample ? <Note>{C.restoreSample}</Note> : null}
+        {store.saveFailed ? (
+          <>
+            <Note tone="warn">{C.saveFailed}</Note>
+            <Button kind="secondary" title={C.saveRetry} onPress={() => store.retrySave()} />
+          </>
+        ) : null}
+        {store.quarantinedData.length || store.unreadableKeys.length ? (
+          <>
+            <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 16, marginTop: 10 }}>{C.recoveryTitle}</Text>
+            <Note tone="warn">{store.quarantinedData.length ? C.recoveryNote : C.unreadableNote}</Note>
+            {store.quarantinedData.map((q) => (
+              <Text key={q.quarantineKey} style={{ color: colors.soft, marginBottom: 4 }}>{q.key}</Text>
+            ))}
+            {store.quarantinedData.length ? <Button kind="secondary" title={C.recoveryExport} onPress={doRecoveryExport} /> : null}
+          </>
+        ) : null}
         {note ? <Note>{note}</Note> : null}
       </Panel>
 

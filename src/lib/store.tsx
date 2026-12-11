@@ -1,6 +1,8 @@
 import { marketToday } from '../core/marketTime';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { buyerKey } from '../core/buyers';
+import { migrateBuyerKeys } from '../core/buyerKeyMigration';
 import type { BackupData } from '../core/backup';
 import { sampleData } from '../core/demo';
 import { flatShipping } from '../core/chase';
@@ -15,7 +17,7 @@ import { moveTo, readResume, type LotDraft, type Resume } from '../core/resume';
 import { readSettings, type Settings } from '../core/settings';
 import { setStampStyle } from './stampSettings';
 import { cachedPro, startIap } from './iap';
-import { loadJson, saveJson } from './storage';
+import { loadJson, quarantinedValues, saveJsonMany, storageReadFailures, type QuarantinedValue } from './storage';
 
 export const EMPTY_PROFILE: Profile = {
   sellerName: '',
@@ -55,6 +57,14 @@ type SaleSettings = Omit<Sale, 'id' | 'lots' | 'createdAt'>;
 interface Store extends Data {
   /** True while the sample showcase is open. Nothing is saved to the phone until the seller leaves it. */
   sample: boolean;
+  /** True when the latest change is still only in memory because the phone refused the save. */
+  saveFailed: boolean;
+  /** Saved values that could not be read and were kept aside word for word. */
+  quarantinedData: QuarantinedValue[];
+  /** Keys the phone storage itself refused to read on this launch. */
+  unreadableKeys: string[];
+  /** Tries the waiting save again. */
+  retrySave(): void;
   /** Swaps in the sample showcase, keeping the seller's own data aside, untouched. */
   openSample(): void;
   /** Drops the sample and brings the seller's own data back. */
@@ -126,7 +136,16 @@ export function newId(): string {
 const StoreContext = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  // Buyer keys stored before the unicode aware key move onto it here, where the names still
+  // on record prove where they belong. The values as loaded are kept beside the moved ones
+  // below, so a move is written back on this launch instead of being worked out every time.
+  const [loadedKeyed] = useState(() => ({
+    sales: loadJson<Sale[]>(KEYS.sales, []),
+    records: loadJson<SaleRecord[]>(KEYS.records, []),
+    buyerNotes: loadJson<Record<string, string>>(KEYS.buyerNotes, {}),
+  }));
   const [data, setData] = useState<Data>(() => ({
+    ...migrateBuyerKeys(loadedKeyed),
     // Merged with EMPTY_PROFILE so a profile saved before a new field existed still gets a default for it.
     profile: (() => {
       const saved = loadJson<Profile | null>(KEYS.profile, null);
@@ -137,9 +156,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return merged;
     })(),
     plants: loadJson<Plant[]>(KEYS.plants, []),
-    sales: loadJson<Sale[]>(KEYS.sales, []),
-    records: loadJson<SaleRecord[]>(KEYS.records, []),
-    buyerNotes: loadJson<Record<string, string>>(KEYS.buyerNotes, {}),
     leftoversDone: loadJson<string[]>(KEYS.leftoversDone, []),
     templates: loadJson<SaleTemplate[]>(KEYS.templates, []),
     guide: readGuide(loadJson<unknown>(KEYS.guide, null), {
@@ -151,20 +167,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Pro starts from the last paid answer the App Store gave, so it stays on with no signal, and the store corrects it in a moment.
     pro: cachedPro(),
   }));
-  const last = useRef(data);
+  const last = useRef<Data>({ ...data, sales: loadedKeyed.sales, buyerNotes: loadedKeyed.buyerNotes });
+  // Read after the data above, so anything that could not be read is already kept aside.
+  const [quarantinedData] = useState<QuarantinedValue[]>(() => quarantinedValues(Object.values(KEYS)));
+  const [unreadableKeys] = useState<string[]>(() => storageReadFailures());
+  const [saveFailed, setSaveFailed] = useState(false);
   // The seller's own data, set aside while the sample is open.
   const [ownData, setOwnData] = useState<Data | null>(null);
   const sample = ownData !== null;
+
+  // Changes waiting to land, newest value per key. One batch writes at a time, related keys
+  // together in one transaction, and a refused batch stays waiting instead of being forgotten.
+  const pending = useRef(new Map<string, unknown>());
+  const writing = useRef(false);
+  const flush = useCallback(async () => {
+    if (writing.current || !pending.current.size) return;
+    writing.current = true;
+    try {
+      while (pending.current.size) {
+        const batch = [...pending.current];
+        pending.current.clear();
+        if (!(await saveJsonMany(batch))) {
+          for (const [key, value] of batch) if (!pending.current.has(key)) pending.current.set(key, value);
+          setSaveFailed(true);
+          return;
+        }
+      }
+      setSaveFailed(false);
+    } finally {
+      writing.current = false;
+    }
+  }, []);
+  const retrySave = useCallback(() => void flush(), [flush]);
 
   useEffect(() => {
     // The sample lives in memory only, so the phone always holds the seller's own data.
     if (!sample) {
       for (const key of Object.keys(KEYS) as (keyof typeof KEYS)[]) {
-        if (data[key] !== last.current[key]) saveJson(KEYS[key], data[key]);
+        if (data[key] !== last.current[key]) pending.current.set(KEYS[key], data[key]);
       }
     }
     last.current = data;
-  }, [data, sample]);
+    void flush();
+  }, [data, sample, flush]);
 
   const update = useCallback((fn: (d: Data) => Partial<Data>) => setData((d) => ({ ...d, ...fn(d) })), []);
   // Both of these are stable, so a screen can clear its draft as it closes without the clearing firing on every render.
@@ -190,6 +235,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       ...data,
       sample,
+      saveFailed,
+      quarantinedData,
+      unreadableKeys,
+      retrySave,
       openSample: () => {
         if (sample) return;
         setOwnData(data);
@@ -205,7 +254,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       restoreData: (restored) => {
         // The sample is in memory only, and restoring over it would lose the seller's own data set aside.
         if (sample) return;
-        update(() => ({ ...restored, profile: restored.profile ? { ...EMPTY_PROFILE, ...restored.profile } : null }));
+        // A backup made before the unicode aware buyer key carries the old keys, so it moves the same way a load does.
+        const moved = migrateBuyerKeys(restored);
+        update(() => ({ ...moved, profile: moved.profile ? { ...EMPTY_PROFILE, ...moved.profile } : null }));
       },
       saveProfile: (profile) => update(() => ({ profile })),
       updateGuide: (fn) => update((d) => ({ guide: fn(d.guide) })),
@@ -339,10 +390,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })),
       setFulfillment: (saleId, key, patch) => update((d) => applyFulfillment(d, saleId, key, patch)),
     }),
-    [data, update, sample, ownData, trackSale, setLotDraft],
+    [data, update, sample, ownData, trackSale, setLotDraft, saveFailed, quarantinedData, unreadableKeys, retrySave],
   );
 
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+  const warning = saveFailed
+    ? 'Your latest changes could not be saved on this phone. Keep the app open, free some space if the phone is full, then tap here to try again.'
+    : quarantinedData.length
+      ? 'Skrybix found saved data it could not read. What was there was kept aside, not thrown away. Open Settings and look under Data tools to export the kept copy.'
+      : unreadableKeys.length
+        ? 'Skrybix could not read some saved data on this phone. Open Settings and look under Data tools before you replace anything.'
+        : null;
+  return (
+    <StoreContext.Provider value={store}>
+      {warning ? (
+        <Pressable onPress={saveFailed ? retrySave : undefined} accessibilityRole={saveFailed ? 'button' : 'text'}>
+          <View style={{ backgroundColor: '#7A2E1F', paddingHorizontal: 16, paddingVertical: 10 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>{warning}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      {children}
+    </StoreContext.Provider>
+  );
 }
 
 export function useStore(): Store {

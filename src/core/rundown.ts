@@ -9,7 +9,7 @@ import type { ClaimReport, ThreadComment } from './claims';
 import { cleanMentions, showTime, spoken } from './claims';
 import { COMMONS_MARKET } from './formats/commons';
 import { shippingLine } from './formats/parts';
-import { formatLongDate, formatPrice, plantDisplayName } from './text';
+import { dollarAmounts, formatLongDate, formatPrice, plantDisplayName } from './text';
 import type { FormatId, Lot, Profile, Sale, SaleRecord } from './types';
 
 export interface RundownLot {
@@ -62,14 +62,13 @@ export interface Rundown {
   questions: OpenQuestion[];
 }
 
-/** "$15" out of a lot comment like "Hoya polyneura $15". */
+/** "$15" out of a lot comment like "Hoya polyneura $15", by the one money parser: "$1,200" is 1200 and a refused amount like "$10.999" is no price at all, never a cut one. */
 export function priceIn(label: string | null | undefined): number | null {
-  const m = label?.match(/\$\s?(\d+(?:\.\d{1,2})?)/);
-  return m ? Number(m[1]) : null;
+  return label ? dollarAmounts(label)[0] ?? null : null;
 }
 
 function nameIn(label: string): string {
-  return label.replace(/\s*\$\s?\d+(?:\.\d{1,2})?\s*$/, '').trim() || label;
+  return label.replace(/\s*\$\s?\d[\d.,]*\s*$/, '').trim() || label;
 }
 
 export function buildRundown({

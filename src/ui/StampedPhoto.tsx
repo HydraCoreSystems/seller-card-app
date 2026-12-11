@@ -34,31 +34,32 @@ export function getStamped(photoUri: string, profile: Profile, day = marketToday
 }
 
 export function useStamped(photoUri: string | null, profile: Profile | null) {
-  const [uri, setUri] = useState<string | null>(null);
-  const [error, setError] = useState(false);
   const style = useStore().settings.stamp;
   const stampId = profile ? `${stampFor(profile, 'x').main}|${markerFor(profile)?.number ?? ''}|${stampKey(style)}` : '';
+  // The answer carries the request it belongs to, so a new photo or stamp shows as still
+  // working on its own, with no state cleared inside the effect.
+  const request = photoUri && profile ? `${photoUri}|${stampId}` : null;
+  const [answer, setAnswer] = useState<{ request: string; uri: string | null; error: boolean } | null>(null);
   useEffect(() => {
+    if (!request || !photoUri || !profile) return;
     let live = true;
-    setUri(null);
-    setError(false);
-    if (photoUri && profile) {
-      getStamped(photoUri, profile)
-        .then((u) => live && setUri(u))
-        .catch(() => live && setError(true));
-    }
+    getStamped(photoUri, profile)
+      .then((uri) => live && setAnswer({ request, uri, error: false }))
+      .catch(() => live && setAnswer({ request, uri: null, error: true }));
     return () => {
       live = false;
     };
-  }, [photoUri, stampId]);
-  return { uri, error };
+  }, [photoUri, profile, request]);
+  const current = answer?.request === request ? answer : null;
+  return { uri: current?.uri ?? null, error: current?.error ?? false };
 }
 
 /** One photo, stamped, with its own button to save the stamped copy to the phone. */
 export function StampedPhoto({ photoUri, profile, label }: { photoUri: string | null; profile: Profile | null; label?: string }) {
   const { uri, error } = useStamped(photoUri, profile);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => setSaved(false), [uri]);
+  // Which stamped copy was saved, so a different copy starts unsaved on its own.
+  const [savedUri, setSavedUri] = useState<string | null>(null);
+  const saved = !!uri && savedUri === uri;
   if (!photoUri) return null;
   return (
     <View style={{ marginBottom: 12 }}>
@@ -74,7 +75,7 @@ export function StampedPhoto({ photoUri, profile, label }: { photoUri: string | 
         </ViewablePhoto>
       ) : (
         <View style={{ height: 120, alignItems: 'center', justifyContent: 'center' }}>
-          {error ? <Text style={{ color: colors.danger }}>Couldn't stamp this photo.</Text> : <ActivityIndicator color={colors.moss} />}
+          {error ? <Text style={{ color: colors.danger }}>Couldn&apos;t stamp this photo.</Text> : <ActivityIndicator color={colors.moss} />}
         </View>
       )}
       <Button
@@ -82,7 +83,7 @@ export function StampedPhoto({ photoUri, profile, label }: { photoUri: string | 
         title={saved ? '✓ Saved to your photos' : 'Save stamped photo'}
         disabled={!uri}
         onPress={async () => {
-          if (uri && (await saveToGallery([uri]))) setSaved(true);
+          if (uri && (await saveToGallery([uri]))) setSavedUri(uri);
         }}
         style={{ marginTop: 10 }}
       />

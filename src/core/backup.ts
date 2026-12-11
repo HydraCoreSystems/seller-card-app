@@ -114,6 +114,149 @@ export function unpackData(backup: Backup, dir: string): BackupData {
   return mapStrings(backup.data, (s) => (s.startsWith(PHOTO_PREFIX) ? `${dir}/${s.slice(PHOTO_PREFIX.length)}` : s));
 }
 
+
+/**
+ * Inner shape checking. A backup is restored whole or refused whole, so one bad sale, record,
+ * item, profile field, note or template refuses the file. Fields a layout version may leave out
+ * stay optional, and fields this version does not know are allowed, so an older file still reads.
+ * What is present must be the right kind of thing, and the identity a restore leans on must be there.
+ */
+type Shape = Record<string, unknown>;
+const isShape = (v: unknown): v is Shape => !!v && typeof v === 'object' && !Array.isArray(v);
+const has = (o: Shape, k: string) => k in o && o[k] !== undefined;
+const isText = (v: unknown) => typeof v === 'string';
+const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const isWhole = (v: unknown) => isNumber(v) && Number.isInteger(v);
+const isBool = (v: unknown) => typeof v === 'boolean';
+const oneOf = (...values: string[]) => (v: unknown) => typeof v === 'string' && values.includes(v);
+const orNull = (check: (v: unknown) => boolean) => (v: unknown) => v === null || check(v);
+const listOf = (check: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) && v.every(check);
+const recordOf = (check: (v: unknown) => boolean) => (v: unknown) => isShape(v) && Object.values(v).every(check);
+/** Every named field that is present passes its check, and every required field is present. */
+const fields = (o: Shape, checks: Record<string, (v: unknown) => boolean>, required: string[] = []) =>
+  required.every((k) => has(o, k)) && Object.entries(checks).every(([k, check]) => !has(o, k) || check(o[k]));
+
+const isSaleTime = (v: unknown) => isShape(v) && fields(v, { day: isText, time: isText }, ['day', 'time']);
+const isFormat = oneOf('commons', 'generic');
+const isKind = oneOf('sale', 'auction');
+
+const isProfile = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      sellerName: isText, sellerNumber: isText, shipping: isText, shippingDays: listOf(isWhole), payment: isText,
+      timeZone: isText, marketZone: isText, claimRules: isText, defaultFormat: isFormat, facebookName: isText,
+      payWindowHours: isNumber, growerNumber: isText, growerBusiness: isText, venueName: isText, city: isText,
+      state: isText, zip: isText, contactHours: isNumber, formLink: isText, weightOz: orNull(isNumber),
+    },
+    ['sellerName'],
+  );
+
+const isPlant = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      id: isText, name: isText, noid: isBool, price: orNull(isNumber), cost: orNull(isNumber), kind: isKind,
+      photoUri: orNull(isText), photoUris: listOf(isText), notes: isText, sold: isBool, createdAt: isText,
+    },
+    ['id', 'name'],
+  );
+
+const isLot = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      number: isWhole, plantId: orNull(isText), name: isText, noid: isBool, price: orNull(isNumber),
+      description: isText, photoUri: orNull(isText), photoUris: listOf(isText),
+    },
+    ['number'],
+  );
+
+const isCheckoutResponse = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      row: isWhole, timestamp: isText, saleName: isText, facebookName: isText, email: isText, shipToName: isText,
+      street: isText, city: isText, state: isText, zip: isText, pickup: isBool, paymentMethod: isText, note: isText,
+    },
+    ['row'],
+  );
+
+const isCheckout = (v: unknown) =>
+  isShape(v) && fields(v, { responses: listOf(isCheckoutResponse), importedMs: isNumber, links: recordOf(isText) }, ['responses']);
+
+const isFulfillment = (v: unknown) =>
+  isShape(v) &&
+  fields(v, {
+    shipped: isBool, tracking: isText, weightOz: orNull(isNumber), shippingCharge: orNull(isNumber),
+    packed: isBool, paidVia: isText,
+  });
+
+const isIntakeDraft = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      screens: listOf(listOf(isText)), removed: listOf(isWhole), skipped: listOf(isWhole), lot: isWhole,
+      added: recordOf((a) => isShape(a) && fields(a, { name: isText, lot: isWhole, kind: oneOf('claim', 'next') }, ['name', 'lot', 'kind'])),
+    },
+    ['screens', 'removed', 'added'],
+  );
+
+const isOffer = (v: unknown) =>
+  isShape(v) &&
+  fields(v, { lot: isWhole, from: isText, to: orNull(isText), sentMs: isNumber, outcome: oneOf('took', 'passed') }, ['lot', 'from', 'to', 'sentMs']);
+
+const isSale = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      id: isText, formatId: isFormat, kind: isKind, opens: orNull(isSaleTime), closes: orNull(isSaleTime),
+      closeCall: isText, endsAt: orNull(isSaleTime), claimRules: isText, name: isText, note: isText,
+      contactHours: isNumber, checkout: isCheckout, shippingCost: orNull(isNumber), otherCosts: orNull(isNumber),
+      fulfillment: recordOf(isFulfillment), crossListing: isText, lots: listOf(isLot), lastLotNumber: isWhole,
+      postedAt: isText, claimText: isText, intakeDraft: isIntakeDraft,
+      intakeLeftOut: (x) => isShape(x) && fields(x, { count: isWhole, lines: listOf(isText) }, ['count', 'lines']),
+      closedAt: isText, leftovers: listOf(isLot), closedMs: isNumber, shippingCharge: orNull(isNumber),
+      claimOrder: recordOf(listOf(isText)), offers: listOf(isOffer), createdAt: isText,
+    },
+    ['id', 'lots'],
+  );
+
+const isRecord = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    {
+      id: isText, saleId: orNull(isText), lotNumber: orNull(isWhole), plantName: isText, buyer: isText,
+      price: orNull(isNumber), date: isText, payment: oneOf('paid', 'never'), paidDate: isText,
+    },
+    ['id', 'date'],
+  );
+
+const isTemplate = (v: unknown) =>
+  isShape(v) &&
+  fields(
+    v,
+    { id: isText, name: isText, venueId: isText, kind: isKind, claimRules: isText, crossListing: isText, note: isText, contactHours: isNumber },
+    ['id', 'name'],
+  );
+
+function isBackupData(v: unknown): v is Partial<BackupData> {
+  return (
+    isShape(v) &&
+    fields(v, {
+      profile: orNull(isProfile), plants: listOf(isPlant), sales: listOf(isSale), records: listOf(isRecord),
+      buyerNotes: recordOf(isText), leftoversDone: listOf(isText), templates: listOf(isTemplate),
+    })
+  );
+}
+
 export type Parsed = { ok: true; backup: Backup } | { ok: false; error: string };
 
 /** Reads a backup file, refusing anything that is not one, or that a newer Skrybix wrote. */
@@ -131,7 +274,17 @@ export function parseBackup(text: string): Parsed {
   if (b.version > BACKUP_VERSION) {
     return { ok: false, error: 'This backup was made by a newer Skrybix. Update the app, then try again.' };
   }
-  const d: Partial<BackupData> = b.data && typeof b.data === 'object' ? b.data : {};
+  const outer = b as unknown as Shape;
+  const sound =
+    Number.isInteger(b.version) &&
+    b.version >= 1 &&
+    fields(outer, {
+      revision: isWhole, savedAt: isText, savedBy: oneOf('phone', 'computer'), photos: listOf(isText),
+      meta: (m) => isShape(m) && fields(m, { pro: isBool }),
+    }) &&
+    (!has(outer, 'data') || isBackupData(outer.data));
+  if (!sound) return { ok: false, error: 'That backup file is damaged, so nothing was restored.' };
+  const d: Partial<BackupData> = isBackupData(outer.data) ? outer.data : {};
   return {
     ok: true,
     backup: {
@@ -238,4 +391,14 @@ export function shouldPull(c: { connected: boolean; allowed: boolean; dirty: boo
 /** The next revision of a backup that the computer changed: same photos and Pro marker, new data. */
 export function rewriteBackup(prev: Backup, data: BackupData, opts: { now: number }): Backup {
   return { ...prev, revision: prev.revision + 1, savedAt: new Date(opts.now).toISOString(), savedBy: 'computer', data };
+}
+
+/**
+ * What a backup entry may say, in this order. A version with no Drive backup says so first,
+ * whatever the seller has paid for, so a free seller is never sent to the paywall for a
+ * feature this version does not have.
+ */
+export function backupGate(available: boolean, pro: boolean): 'notHere' | 'pro' | 'open' {
+  if (!available) return 'notHere';
+  return pro ? 'open' : 'pro';
 }

@@ -11,6 +11,9 @@ import { DEFAULT_PAY_WINDOW, PAY_WINDOWS } from '../core/secondChance';
 import { SHORT_DAYS } from '../core/text';
 import { fillFromZip, type Place } from '../core/zip';
 import type { FormatId, Profile } from '../core/types';
+import { backupGate } from '../core/backup';
+import { BACKUP_NOT_HERE } from '../core/backupCopy';
+import { useBackup } from '../lib/backupContext';
 import { EMPTY_PROFILE, useStore } from '../lib/store';
 import { FormSetup } from '../ui/FormSetup';
 import { GuideEntries } from '../ui/GuideEntries';
@@ -21,6 +24,7 @@ const DAY_OPTIONS = SHORT_DAYS.map((label, value) => ({ value, label }));
 
 export default function ProfileScreen() {
   const store = useStore();
+  const backup = useBackup();
   const [p, setP] = useState<Profile>(store.profile ?? EMPTY_PROFILE);
   const set = <K extends keyof Profile>(k: K) => (v: Profile[K]) => setP((x) => ({ ...x, [k]: v }));
   // What the ZIP last filled in, so only the app's own fill is ever replaced, never the seller's words.
@@ -200,8 +204,14 @@ export default function ProfileScreen() {
       />
 
       <H>Backup</H>
-      <Note>Keep a copy of everything in your own Google Drive.</Note>
-      <Button kind="secondary" title="Backup to Google Drive" onPress={() => router.push('/backup')} />
+      {backupGate(backup.available, store.pro) === 'notHere' ? (
+        <Note>{BACKUP_NOT_HERE}</Note>
+      ) : (
+        <>
+          <Note>Keep a copy of everything in your own Google Drive.</Note>
+          <Button kind="secondary" title="Backup to Google Drive" onPress={() => router.push('/backup')} />
+        </>
+      )}
 
       <H>On every card</H>
       <Note>{originLine()}</Note>

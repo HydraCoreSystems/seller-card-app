@@ -190,10 +190,10 @@ describe('response matching', () => {
     expect(m.unmatched).toEqual([near, stranger]);
   });
 
-  it('never matches a name with nothing a key can be made from', () => {
+  it('matches a Chinese name to itself', () => {
     const m = matchResponses([response(2, '李雷')], ['李雷'], thisSale);
-    expect(m.matched.size).toBe(0);
-    expect(m.unmatched).toHaveLength(1);
+    expect(m.matched.size).toBe(1);
+    expect(m.unmatched).toHaveLength(0);
   });
 
   it('keeps the latest response when a buyer sends the form twice, and reports the earlier one', () => {

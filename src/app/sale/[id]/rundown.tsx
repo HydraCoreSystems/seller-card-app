@@ -22,7 +22,7 @@ import {
   type RundownLot,
 } from '../../../core/rundown';
 import { formatDeadlineForSeller, offerMessage, secondChances, windowMs, type ChanceCard } from '../../../core/secondChance';
-import { formatDay, formatPrice } from '../../../core/text';
+import { formatDay, formatPrice, parsePrice } from '../../../core/text';
 import type { Profile } from '../../../core/types';
 import { sharePdf } from '../../../lib/exportPdf';
 import { useLeftovers, useNow, useSale, useStore } from '../../../lib/store';
@@ -102,7 +102,7 @@ export default function RundownScreen() {
       invoice={sale.closedAt ? invoiceFor(chosen.name) : undefined}
       reminder={
         sale.closedAt && waitingNames.has(chosen.name)
-          ? reminderMessage(chosen, pro && rowOf(chosen.name) ? profileForReminder(rowOf(chosen.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null, sale.formatId)
+          ? reminderMessage(chosen, rowOf(chosen.name) ? profileForReminder(rowOf(chosen.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null, sale.formatId)
           : undefined
       }
     />
@@ -219,7 +219,7 @@ export default function RundownScreen() {
                 closed
                 row={pro ? rowOf(b.name) : undefined}
                 invoice={invoiceFor(b.name)}
-                reminder={reminderMessage(b, pro && rowOf(b.name) ? profileForReminder(rowOf(b.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null, sale.formatId)}
+                reminder={reminderMessage(b, rowOf(b.name) ? profileForReminder(rowOf(b.name)!, profile) : profile, rundown.day, payBy && payBy > now ? payBy : null, sale.formatId)}
               />
             ))
           ) : (
@@ -558,8 +558,8 @@ function CheckoutLines({ row, saleId, closed }: { row: CheckoutRow; saleId: stri
           value={charge}
           onChangeText={setCharge}
           onBlur={() => {
-            const n = parseFloat(charge);
-            store.setFulfillment(saleId, row.key, { shippingCharge: Number.isFinite(n) && n >= 0 ? n : null });
+            // The one money parser: 1,200 is 1200, and doubt is refused, never cut.
+            store.setFulfillment(saleId, row.key, { shippingCharge: parsePrice(charge) });
           }}
           keyboardType="decimal-pad"
           placeholder="Shipping for this buyer, in dollars"
@@ -567,6 +567,9 @@ function CheckoutLines({ row, saleId, closed }: { row: CheckoutRow; saleId: stri
           accessibilityLabel={`Shipping charge for ${row.buyer}`}
           style={[styles.input, { fontSize: 14, paddingVertical: 6, marginTop: 6 }]}
         />
+      ) : null}
+      {!row.pickup && row.shippingCharge === null && closed && charge.trim() !== '' && parsePrice(charge) === null ? (
+        <Text style={{ color: colors.warn, fontSize: 13 }}>That isn’t an amount the app can read. Type it like 12.50.</Text>
       ) : null}
       {row.intendedMethod ? <Text style={{ color: colors.soft, fontSize: 13 }}>Plans to pay with: {row.intendedMethod}</Text> : null}
       {closed && row.paid ? (

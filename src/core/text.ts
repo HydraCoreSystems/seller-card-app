@@ -16,11 +16,54 @@ export function formatPrice(price: number | null): string {
   return `$${whole ? Math.round(price) : price.toFixed(2)}`;
 }
 
-/** Reads "25", "$25", "25.50" or "$1,200". Returns null for anything else. */
+/** The largest amount of money the app will read. Anything past it is a typing accident, not a price. */
+export const MAX_PRICE = 1_000_000_000;
+
+/** True when a stored or parsed amount is a real, usable amount of money. */
+export function isValidPrice(n: number): boolean {
+  return Number.isFinite(n) && n >= 0 && n <= MAX_PRICE;
+}
+
+/**
+ * Reads one amount of money, or returns null so the caller can say so out loud. Doubt is
+ * refused, never quietly repaired:
+ *
+ * - Plain and dot decimal: "25", "$25", "25.5", "25.50". One optional dollar sign, at the
+ *   front (with one space after it) or the back, and spaces only around the whole amount.
+ * - Grouped thousands: "1,200", "$1,234,567.89". A comma with exactly three digits after
+ *   it, in proper groups, groups thousands.
+ * - Decimal comma: "12,50" and "12,5" are both 12.50, and "1,20" is
+ *   1.20. A comma with one or two digits after it cannot be a thousands group, so it can
+ *   only be the decimal mark a semicolon sheet from a European region carries. Dots may
+ *   group the thousands in front of it: "1.200,50" is 1200.50.
+ *
+ * Everything else is null: spaced digits ("12 34" never merges into 1234), three decimal
+ * places ("10.999" is refused, not cut to 10.99, and "1.200" alone is refused because it
+ * could be either), broken groups ("1234,567", "1,200,50"), signs, exponents, words, and
+ * any amount that is not finite or is past MAX_PRICE, however many digits were typed.
+ */
 export function parsePrice(input: string): number | null {
-  const cleaned = input.replace(/[$,\s]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  return Number(cleaned);
+  let s = input.trim();
+  if (s.startsWith('$')) s = s.slice(1).replace(/^ /, '');
+  else if (s.endsWith('$')) s = s.slice(0, -1);
+  let plain: string | null = null;
+  if (/^\d+(?:\.\d{1,2})?$/.test(s)) plain = s;
+  else if (/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(s)) plain = s.replace(/,/g, '');
+  else if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(s)) plain = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d+,\d{1,2}$/.test(s)) plain = s.replace(',', '.');
+  if (plain === null) return null;
+  const n = Number(plain);
+  return isValidPrice(n) ? n : null;
+}
+
+/**
+ * Every dollar amount named in a piece of writing, in order, read by parsePrice so prose
+ * money follows the same rules as typed money. An amount parsePrice refuses stays in the
+ * list as null, so "$10.999 flat" is one refused amount, never a quiet $10.99 and never
+ * no amount at all. A full stop or comma that ends the sentence is not part of the amount.
+ */
+export function dollarAmounts(text: string): (number | null)[] {
+  return (text.match(/\$\s?\d[\d.,]*/g) ?? []).map((token) => parsePrice(token.replace(/[.,]+$/, '')));
 }
 
 export function plantDisplayName(name: string, noid: boolean): string {

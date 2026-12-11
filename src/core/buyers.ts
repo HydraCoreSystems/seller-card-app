@@ -5,8 +5,31 @@
 import { formatPrice } from './text';
 import type { SaleRecord } from './types';
 
+/**
+ * A name with case, spaces and punctuation set aside, in any alphabet. Plain ASCII names key exactly as they
+ * always have ("Anna Lee" is "annalee"), so stored notes and fulfillment marks keep finding their buyer.
+ * Latin accents fold to their base letter ("José" is "jose", the same key as "Jose"); the old key dropped
+ * the accented letter whole ("jos"), so a stored key made from an accented spelling alone will not match.
+ * Only the combining marks Latin, Greek and Cyrillic accents are built from are folded away, so scripts
+ * where a mark is part of the letter (Thai, Hindi, Hebrew) keep theirs. A name with no letters or digits
+ * at all, like one made of emoji, keys to its own code points behind a tilde no letter key can carry, so a
+ * nonempty name never keys to empty and two different ones never merge. Only a blank name keys to empty.
+ */
+export function unicodeNameKey(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  const folded = trimmed
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f\ufe00-\ufe0f]/g, '')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}\p{M}]/gu, '');
+  if (/[\p{L}\p{N}]/u.test(folded)) return folded;
+  return `~${[...trimmed].map((c) => c.codePointAt(0)!.toString(16)).join('.')}`;
+}
+
 export function buyerKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return unicodeNameKey(name);
 }
 
 export interface BuyerHistory {

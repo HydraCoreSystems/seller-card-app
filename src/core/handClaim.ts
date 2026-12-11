@@ -11,7 +11,7 @@ export interface HandClaim {
 
 /** True when there is enough to record: a buyer name with some letters, and a real lot. */
 export function handClaimReady(buyer: string, lot: number | null): boolean {
-  return buyer.trim().length >= 2 && /[a-z]/i.test(buyer) && lot !== null && lot >= 1;
+  return buyer.trim().length >= 2 && /\p{L}/u.test(buyer) && lot !== null && lot >= 1;
 }
 
 /**
