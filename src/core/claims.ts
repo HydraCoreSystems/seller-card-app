@@ -516,13 +516,30 @@ function passes(text: string): boolean {
   return lands(text, /\bpass(?:ing)?\b/g, (m) => {
     const rest = after(text, m);
     if (/^\s+(?:the\s+(?:word|salt)|along|by|through|out|around)\b/.test(rest)) return false;
-    // Handing a thing onward to someone ("pass the box on to a friend", "pass it to my sister") is not giving up
-    // a claim. A pass with no one to receive it, "pass the bowl", "pass my spot", is the buyer letting go.
-    if (/^[^,.;!?]*\bto\s+(?!lot\b|#|\d|the\s+(?:lot|next)\b)\w/.test(rest)) return false;
+    // A pass that names the lot, the claim, the spot, or this one is a release, whatever reason or
+    // person follows it: "pass lot 3 to save money", "pass lot 3 to someone else". The lot then
+    // moves by arrival order, never to a chosen buyer.
+    if (/^\s+(?:on\s+(?:lot|#|\d|this)|lot\b|#|\d|this\s+one\b|(?:my|the|your|our)\s+(?:claim|spot|place)\b)/.test(rest)) return true;
+    // Handing a thing onward is not giving up a claim, but only a real person receives it.
+    // A purpose after "to" ("to save my budget") is not a recipient.
+    if (/\bto\s+(?:(?:a|an|my|your|his|her|their|our|the)\s+)?(?:friend|sister|brother|mom|mother|dad|father|daughter|son|wife|husband|neighbor|neighbour|coworker|cousin|aunt|uncle|grandma|grandpa|grandmother|grandfather|kid|child|partner|girlfriend|boyfriend|roommate|teacher|boss|family|him|her|them)\b/.test(rest)) return false;
+    // "pass the box on", "pass the bowl around at dinner": a thing moving onward, no lot named.
+    if (/^\s+(?:the|a|an|my|it|this|that)\b[^,.;!?]*\b(?:on|along|around)\b(?!\s+(?:lot|#|\d))/.test(rest)) return false;
     if (/^\s*(?:please|sorry|thanks|thank you|for now)?\s*$/.test(rest)) return true;
     if (/^\s+(?:on|this|it|that|lot|#|\d|please|up)\b/.test(rest)) return true;
     if (/^\s+(?:the|a|an|my|your|our|some)\s+\w+/.test(rest)) return true;
     return /\b(?:i|i'll|will|am|sorry|just|please|gonna|going to|have to|need to|must|actually)\s+$/.test(before(text, m));
+  });
+}
+
+/** "Backup" only when being the backup is the act, never a backup plan, payment, card, or address. */
+function asksBackup(text: string): boolean {
+  return lands(text, /\bback ?up\b/g, (m) => {
+    const rest = after(text, m);
+    // Being the backup is said bare or aimed at a lot: "backup", "backup lot 3 please",
+    // "put me as backup", "backup if they cancel". Backup modifying another noun is talk.
+    return /^\s*(?:please|sorry|thanks|thank you)?\s*$/.test(rest) ||
+      /^\s+(?:please|lot\b|#|\d|for\b|on\b|if\b|in\s+line\b|sold\b|claim\b|mine\b|thanks\b)/.test(rest);
   });
 }
 
@@ -532,7 +549,7 @@ function actsOf(text: string): Set<Act> {
 
   const releases =
     lands(text, /\bwrong one\b/g) ||
-    lands(text, /\b(?:un ?claim(?:ed|ing)?|releasing|release[ds]?|cancel(?:led|ed|ing|ling)?)\b/g, (m) =>
+    lands(text, /\b(?:un ?claim(?:ed|ing)?|releasing|release[ds]?|withdraw(?:ing|n|s)?|cancel(?:led|ed|ing|ling)?)\b/g, (m) =>
       !/^\s+(?:date|day|party)\b/.test(after(text, m)),
     ) ||
     lands(text, /\b(?:never ?mind|nvm)\b/g, (m) => !/^\s+the\s+(?:price|shipping|cost|mess)\b/.test(after(text, m))) ||
@@ -542,7 +559,7 @@ function actsOf(text: string): Set<Act> {
     passes(text);
   if (releases) acts.add('release');
 
-  if (lands(text, /\bback ?up\b/g) || asksNext(text)) acts.add('backup');
+  if (asksBackup(text) || asksNext(text)) acts.add('backup');
 
   const claims =
     lands(text, /\bclaim(?:ed|ing)?\b/g, (m) => {

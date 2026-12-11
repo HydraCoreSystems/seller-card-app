@@ -70,6 +70,33 @@ describe('intent by clause, not by any word anywhere', () => {
       expect(winners(r, 3)).toEqual(['Bo Two']);
     },
   );
+  it.each([
+    'Sorry, I have to pass lot 3 to save money',
+    'Sorry, pass on lot 3 to be fair',
+    'I need to pass lot 3 to pay rent',
+    'pass the bowl to save my budget, lot 3',
+    'I have to pass this one to keep to my budget, lot 3',
+    'passing lot 3 to save money',
+    'pass lot 3 to someone else please',
+    'withdraw my claim on lot 3',
+  ])('a release with a reason still releases: "%s"', (said) => {
+    const r = read(thread(['Ann One', 'claim lot 3', '9m'], ['Bo Two', 'claim lot 3', '8m'], ['Ann One', said, '7m']));
+    expect(winners(r, 3)).toEqual(['Bo Two']);
+  });
+
+  it.each([
+    'claim lot 3, backup payment is Venmo',
+    'claim lot 3, can pay in 24 hours, backup plan is PayPal',
+    'claim lot 3, I have a backup address',
+    'claim lot 3, I will pass the box on',
+    'claim lot 3, will pass the box along',
+    'claim lot 3, I will pass the bowl around at dinner',
+  ])('talk beside a claim never demotes it: "%s"', (said) => {
+    const r = read(thread(['Ann One', said, '9m'], ['Bo Two', 'claim lot 3', '8m']));
+    expect(winners(r, 3)).toEqual(['Ann One', 'Bo Two']);
+    expect(backups(r, 3)).toEqual([]);
+  });
+
 });
 
 describe('questions never claim', () => {
