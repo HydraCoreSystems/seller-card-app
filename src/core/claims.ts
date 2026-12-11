@@ -516,6 +516,9 @@ function passes(text: string): boolean {
   return lands(text, /\bpass(?:ing)?\b/g, (m) => {
     const rest = after(text, m);
     if (/^\s+(?:the\s+(?:word|salt)|along|by|through|out|around)\b/.test(rest)) return false;
+    // Handing a box or a plant to someone else is not giving up a claim.
+    if (/^\s+(?:the|a|an|my|your|our|some)\s+(?!(?:lot|item|plant|one)\b)/.test(rest)) return false;
+    if (/^\s+(?:it|this|that|them)\s+(?:on\s+)?to\b/.test(rest)) return false;
     if (/^\s*(?:please|sorry|thanks|thank you|for now)?\s*$/.test(rest)) return true;
     if (/^\s+(?:on|this|it|that|lot|#|\d|please|up)\b/.test(rest)) return true;
     return /\b(?:i|i'll|will|am|sorry|just|please|gonna|going to|have to|need to|must|actually)\s+$/.test(before(text, m));

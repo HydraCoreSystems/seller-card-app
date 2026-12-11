@@ -31,6 +31,11 @@ if grep -qx "package=$PKG" "$MF"; then say "package: $PKG (matches)"; else say "
 WANT_VERSION="$(node -p "require('./app.json').expo.version" 2>/dev/null || true)"
 if [ -n "$WANT_VERSION" ] && grep -qx "versionName=$WANT_VERSION" "$MF"; then say "versionName: $WANT_VERSION (manifest matches app.json)"; else say "versionName does not match app.json ($WANT_VERSION)"; FAIL=1; fi
 CODE="$(sed -n 's/^versionCode=//p' "$MF")"
+python3 "$(dirname "$0")/read-aab-manifest.py" "$AAB" --full > "${AAB%.aab}.manifest.txt" 2>/dev/null && say "Full manifest saved beside the bundle as $(basename "${AAB%.aab}").manifest.txt"
+for blocked in USE_BIOMETRIC USE_FINGERPRINT VIBRATE; do
+  if grep -q "android.permission.$blocked" "$MF"; then say "FAIL  permission present that this app does not use: $blocked"; FAIL=1; else say "PASS  permission absent: $blocked"; fi
+done
+if grep -qx "allowBackup=false" "$MF"; then say "PASS  allowBackup is false, so Android does not copy app data to a Google account on its own"; else say "FAIL  allowBackup is not false"; FAIL=1; fi
 say "versionCode in the manifest: ${CODE:-none}"
 if [ -z "$CODE" ]; then FAIL=1; fi
 if [ -n "${GITHUB_RUN_NUMBER:-}" ]; then

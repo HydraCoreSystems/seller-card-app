@@ -53,8 +53,18 @@ def name(el):
     for f, v in fields(el):
         if f == 3: return v.decode()
 
+def dump(el, depth=0, out=None):
+    out = [] if out is None else out
+    a = attrs(el)
+    out.append('  ' * depth + (name(el) or '?') + ''.join(f' {k}={v}' for k, v in sorted(a.items())))
+    for ch in children(el): dump(ch, depth + 1, out)
+    return out
+
 z = zipfile.ZipFile(sys.argv[1])
 root = element(z.read('base/manifest/AndroidManifest.xml'))
+if len(sys.argv) > 2 and sys.argv[2] == '--full':
+    print('\n'.join(dump(root)))
+    sys.exit(0)
 a = attrs(root)
 for k in ('package', 'versionCode', 'versionName', 'compileSdkVersion'):
     print(f'{k}={a.get(k, "")}')
@@ -63,3 +73,6 @@ for ch in children(root):
     if name(ch) == 'uses-permission':
         perms.append(attrs(ch).get('name', ''))
 for p in sorted(set(perms)): print('permission=' + p)
+for ch in children(root):
+    if name(ch) == 'application':
+        print('allowBackup=' + attrs(ch).get('allowBackup', 'unset'))
