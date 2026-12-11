@@ -12,6 +12,7 @@
  * count on the day they were marked paid, on the screen and in the export alike.
  */
 import { buyerKey } from './buyers';
+import { saleCharges } from './checkout';
 import { MONTHS, formatDay, parseDay, toDay } from './text';
 import type { Sale, SaleRecord } from './types';
 
@@ -42,15 +43,6 @@ export function periodOf(day: string, span: Span): { key: string; label: string 
 
 const empty = (): Totals => ({ plants: 0, gross: 0, shipping: 0, unpaid: 0 });
 
-/**
- * The flat shipping a showcase charged. It's kept on the showcase when it closes; one closed before
- * that falls back to the profile's flat amount today.
- */
-function shippingFor(sale: Sale | undefined, fallback: number | null): number {
-  if (sale && sale.shippingCharge !== undefined) return sale.shippingCharge ?? 0;
-  return fallback ?? 0;
-}
-
 /** When money came in: the day it was marked paid, or the record's own day for hand entries and older marks. */
 const takenOn = (r: SaleRecord) => r.paidDate ?? r.date;
 
@@ -58,7 +50,7 @@ const takenOn = (r: SaleRecord) => r.paidDate ?? r.date;
  * Totals for each period with any sales in it, newest first. Plants sold and unpaid count on the
  * record's day; gross taken and shipping collected count on the day they were paid.
  */
-export function seasonTotals(records: SaleRecord[], sales: Sale[], span: Span, fallbackShipping: number | null): PeriodTotals[] {
+export function seasonTotals(records: SaleRecord[], sales: Sale[], span: Span, fallbackShipping: number | null, venueName = ''): PeriodTotals[] {
   const periods = new Map<string, PeriodTotals>();
   const at = (day: string) => {
     const p = periodOf(day, span);
@@ -66,6 +58,7 @@ export function seasonTotals(records: SaleRecord[], sales: Sale[], span: Span, f
     return periods.get(p.key)!;
   };
   const shipped = new Set<string>();
+  const charges = chargesBySale(records, sales, fallbackShipping, venueName);
   for (const r of records) {
     if (r.payment === 'never') continue;
     const t = at(r.date);
@@ -78,16 +71,29 @@ export function seasonTotals(records: SaleRecord[], sales: Sale[], span: Span, f
       const once = `${r.saleId}:${buyerKey(r.buyer)}`;
       if (!shipped.has(once)) {
         shipped.add(once);
-        money.shipping += shippingFor(sales.find((s) => s.id === r.saleId), fallbackShipping);
+        const known = charges.get(r.saleId);
+        // A sale that is no longer on the phone leaves only the room's flat amount to go by.
+        money.shipping += (known ? known.get(buyerKey(r.buyer)) : fallbackShipping) ?? 0;
       }
     }
   }
   return [...periods.values()].sort((a, b) => (a.key < b.key ? 1 : -1));
 }
 
-/** True when some showcase in the record had tiered shipping, so its shipping isn't counted. */
-export function hasUncountedShipping(records: SaleRecord[], sales: Sale[]): boolean {
-  return sales.some((s) => s.shippingCharge === null && records.some((r) => r.saleId === s.id));
+/** What shipping adds for every buyer of every sale in the record, from the one resolver checkout uses. */
+function chargesBySale(records: SaleRecord[], sales: Sale[], profileFlat: number | null, venueName: string): Map<string, Map<string, number | null>> {
+  const out = new Map<string, Map<string, number | null>>();
+  for (const sale of sales) {
+    const names = [...new Set(records.filter((r) => r.saleId === sale.id && r.payment !== 'never').map((r) => r.buyer))];
+    if (names.length) out.set(sale.id, saleCharges(sale, names, profileFlat, venueName));
+  }
+  return out;
+}
+
+/** True only while some buyer's shipping is still unknown, so the totals note shows only when it is true. */
+export function hasUncountedShipping(records: SaleRecord[], sales: Sale[], fallbackShipping: number | null = null, venueName = ''): boolean {
+  for (const m of chargesBySale(records, sales, fallbackShipping, venueName).values()) for (const v of m.values()) if (v === null) return true;
+  return false;
 }
 
 const money = (n: number) => n.toFixed(2);
@@ -96,11 +102,11 @@ const money = (n: number) => n.toFixed(2);
  * One season month by month, with the season total last: a clean file for a tax preparer or a
  * spreadsheet. Gross taken and shipping collected count in the month they were paid.
  */
-export function seasonCsv(records: SaleRecord[], sales: Sale[], year: string, fallbackShipping: number | null): string {
-  const months = seasonTotals(records, sales, 'month', fallbackShipping)
+export function seasonCsv(records: SaleRecord[], sales: Sale[], year: string, fallbackShipping: number | null, venueName = ''): string {
+  const months = seasonTotals(records, sales, 'month', fallbackShipping, venueName)
     .filter((m) => m.key.startsWith(`${year}-`))
     .reverse();
-  const total = seasonTotals(records, sales, 'season', fallbackShipping).find((s) => s.key === year) ?? empty();
+  const total = seasonTotals(records, sales, 'season', fallbackShipping, venueName).find((s) => s.key === year) ?? empty();
   const row = (label: string, t: Totals) => [label, String(t.plants), money(t.gross), money(t.shipping), money(t.gross + t.shipping), money(t.unpaid)];
   const rows = [
     ['Period', 'Items sold', 'Gross taken', 'Shipping collected', 'Taken with shipping', 'Unpaid outstanding'],

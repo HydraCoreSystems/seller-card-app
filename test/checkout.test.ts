@@ -1,3 +1,4 @@
+import { buyerKey } from '../src/core/buyers';
 import { describe, expect, it } from 'vitest';
 import { announcementFor } from '../src/core/announce';
 import { CHECKOUT_FORM_TEMPLATE_URL } from '../src/core/brand';
@@ -190,8 +191,16 @@ describe('response matching', () => {
     expect(m.unmatched).toEqual([near, stranger]);
   });
 
-  it('never matches a name with nothing a key can be made from', () => {
-    const m = matchResponses([response(2, '李雷')], ['李雷'], thisSale);
+  it('matches a name in any language to the same name, and two different names stay two buyers', () => {
+    const m = matchResponses([response(2, '李雷'), response(3, '韩梅梅')], ['李雷', '韩梅梅'], thisSale);
+    expect(m.matched.size).toBe(2);
+    expect(m.matched.get(buyerKey('李雷'))?.row).toBe(2);
+    expect(m.matched.get(buyerKey('韩梅梅'))?.row).toBe(3);
+    expect(m.unmatched).toHaveLength(0);
+  });
+
+  it('never matches a blank name', () => {
+    const m = matchResponses([response(2, '   ')], ['   '], thisSale);
     expect(m.matched.size).toBe(0);
     expect(m.unmatched).toHaveLength(1);
   });

@@ -13,6 +13,7 @@ import {
   type Stage,
 } from '../../../core/checkout';
 import { reminderMessage } from '../../../core/chase';
+import { typedCharge } from '../../../core/shippingCharge';
 import { invoiceFileName, invoiceHtml } from '../../../core/invoice';
 import {
   claimOrderOf,
@@ -522,6 +523,7 @@ function CheckoutLines({ row, saleId, closed }: { row: CheckoutRow; saleId: stri
   const store = useStore();
   const [via, setVia] = useState(row.paidVia);
   const [charge, setCharge] = useState(row.shippingCharge === null ? '' : String(row.shippingCharge));
+  const [badCharge, setBadCharge] = useState(false);
   const reached = STAGES.findIndex((x) => x.stage === row.stage);
   return (
     <View style={{ marginBottom: 6 }}>
@@ -551,15 +553,16 @@ function CheckoutLines({ row, saleId, closed }: { row: CheckoutRow; saleId: stri
           ? `Local pickup. Owes ${formatPrice(row.totalOwed) || '$0'}.`
           : row.totalKnown
             ? `${formatPrice(row.plantsTotal) || '$0'} in items, ${formatPrice(row.shippingCharge ?? 0) || '$0'} shipping. Owes ${formatPrice(row.totalOwed) || '$0'}.`
-            : `${formatPrice(row.plantsTotal) || '$0'} in plants. Shipping isn’t added up yet${row.shippingNote ? ` (${row.shippingNote})` : ''}.`}
+            : `${formatPrice(row.plantsTotal) || '$0'} in items. Shipping isn’t added up yet${row.shippingNote ? ` (${row.shippingNote})` : ''}.`}
       </Text>
       {!row.pickup && row.shippingCharge === null && closed ? (
         <TextInput
           value={charge}
           onChangeText={setCharge}
           onBlur={() => {
-            const n = parseFloat(charge);
-            store.setFulfillment(saleId, row.key, { shippingCharge: Number.isFinite(n) && n >= 0 ? n : null });
+            const typed = typedCharge(charge);
+            setBadCharge(!typed.ok);
+            if (typed.ok) store.setFulfillment(saleId, row.key, { shippingCharge: typed.value });
           }}
           keyboardType="decimal-pad"
           placeholder="Shipping for this buyer, in dollars"
@@ -568,6 +571,7 @@ function CheckoutLines({ row, saleId, closed }: { row: CheckoutRow; saleId: stri
           style={[styles.input, { fontSize: 14, paddingVertical: 6, marginTop: 6 }]}
         />
       ) : null}
+      {badCharge ? <Text style={{ color: colors.warn, fontSize: 13 }}>That isn’t an amount the app can read for certain. Type it like 8 or 8.50.</Text> : null}
       {row.intendedMethod ? <Text style={{ color: colors.soft, fontSize: 13 }}>Plans to pay with: {row.intendedMethod}</Text> : null}
       {closed && row.paid ? (
         <TextInput

@@ -9,9 +9,9 @@
  *
  * A sale counts in the month it closed. A hand entered sale counts on its own day.
  */
-import { buyerKey } from './buyers';
+import { saleCharges } from './checkout';
 import { periodOf, type Span } from './season';
-import type { Fulfillment, Plant, Sale, SaleRecord } from './types';
+import type { Plant, Sale, SaleRecord } from './types';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -56,13 +56,14 @@ export interface SaleMoney extends Money {
 
 const kept = (r: SaleRecord) => r.payment !== 'never';
 
-/** The shipping charged to one buyer: their own amount when the seller entered one, else the sale's flat charge. */
-function chargeFor(sale: Sale, fulfillment: Fulfillment | undefined): number {
-  return fulfillment?.shippingCharge ?? sale.shippingCharge ?? 0;
+/** What the profit view needs to work out shipping: the room's flat amount today and its name for the sale. */
+export interface ShippingContext {
+  profileFlat?: number | null;
+  venueName?: string;
 }
 
 /** Every number for one sale. */
-export function saleMoney(sale: Sale, records: SaleRecord[], plants: Plant[]): SaleMoney {
+export function saleMoney(sale: Sale, records: SaleRecord[], plants: Plant[], ship: ShippingContext = {}): SaleMoney {
   const mine = records.filter((r) => r.saleId === sale.id && kept(r));
   const lots: LotMoney[] = mine.map((r) => {
     const lot = sale.lots.find((l) => l.number === r.lotNumber);
@@ -79,8 +80,8 @@ export function saleMoney(sale: Sale, records: SaleRecord[], plants: Plant[]): S
   });
   const claimed = cents(lots.reduce((n, l) => n + l.price, 0));
   const waiting = cents(lots.filter((l) => !l.paid).reduce((n, l) => n + l.price, 0));
-  const buyers = new Set(mine.map((r) => buyerKey(r.buyer)));
-  const shippingCharged = cents([...buyers].reduce((n, k) => n + chargeFor(sale, sale.fulfillment?.[k]), 0));
+  const charges = saleCharges(sale, [...new Set(mine.map((r) => r.buyer))], ship.profileFlat ?? null, ship.venueName ?? '');
+  const shippingCharged = cents([...charges.values()].reduce<number>((n, c) => n + (c ?? 0), 0));
   const plantCosts = cents(lots.reduce((n, l) => n + (l.cost ?? 0), 0));
   const missing = lots.filter((l) => l.cost === null).length;
   const shippingCost = sale.shippingCost ?? null;
@@ -111,7 +112,7 @@ export interface PeriodMoney extends Money {
 }
 
 /** Money by week, month or season, newest first. Only periods with something taken in. */
-export function profitPeriods(records: SaleRecord[], sales: Sale[], plants: Plant[], span: Span): PeriodMoney[] {
+export function profitPeriods(records: SaleRecord[], sales: Sale[], plants: Plant[], span: Span, ship: ShippingContext = {}): PeriodMoney[] {
   const periods = new Map<string, PeriodMoney>();
   const at = (day: string) => {
     const p = periodOf(day, span);
@@ -127,7 +128,7 @@ export function profitPeriods(records: SaleRecord[], sales: Sale[], plants: Plan
     t.anyCost = t.anyCost || m.anyCost;
   };
   for (const sale of sales) {
-    const m = saleMoney(sale, records, plants);
+    const m = saleMoney(sale, records, plants, ship);
     if (!m.lots.length) continue;
     const day = sale.closedAt ?? records.find((r) => r.saleId === sale.id)?.date;
     if (day) add(day, m, 1);

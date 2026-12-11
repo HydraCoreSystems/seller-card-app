@@ -17,16 +17,18 @@ export default function TotalsScreen() {
   const fallback = flatShipping(profile?.shipping ?? '');
   const today = marketToday(profile);
   const year = today.slice(0, 4);
-  const periods = seasonTotals(records, sales, span, fallback);
+  const venue = profile?.venueName ?? '';
+  const ship = { profileFlat: fallback, venueName: venue };
+  const periods = seasonTotals(records, sales, span, fallback, venue);
   // The period you're in comes first, even before anything has sold in it.
   const now = periodOf(today, span);
   const current = periods.find((p) => p.key === now.key) ?? { ...now, plants: 0, gross: 0, shipping: 0, unpaid: 0 };
   const earlier = periods.filter((p) => p.key !== now.key);
 
-  const money = pro ? profitPeriods(records, sales, plants, span) : [];
+  const money = pro ? profitPeriods(records, sales, plants, span, ship) : [];
   const moneyFor = (key: string) => money.find((m) => m.key === key);
 
-  const exportYear = (y: string) => shareTextFile(`season_${y}.csv`, seasonCsv(records, sales, y, fallback), 'text/csv');
+  const exportYear = (y: string) => shareTextFile(`season_${y}.csv`, seasonCsv(records, sales, y, fallback, venue), 'text/csv');
 
   return (
     <Screen footer={<Button title={`Export the ${year} season`} disabled={!records.length} onPress={() => exportYear(year)} />}>
@@ -53,8 +55,8 @@ export default function TotalsScreen() {
         </Panel>
       )}
       {!records.length ? <Note>Nothing sold yet. Totals fill in as your sales close.</Note> : null}
-      {hasUncountedShipping(records, sales) ? (
-        <Note>Sales with tiered shipping don’t add to shipping collected, since the app can’t know what each buyer paid.</Note>
+      {hasUncountedShipping(records, sales, fallback, venue) ? (
+        <Note>Some buyers’ shipping isn’t added up yet. Type what each one paid in that sale’s rundown and it counts here.</Note>
       ) : null}
       <Note>The export is your season month by month with a total at the bottom, ready for a tax preparer or a spreadsheet.</Note>
     </Screen>

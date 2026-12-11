@@ -4,6 +4,7 @@ import type { BackupData } from '../../core/backup';
 import { addressLines, buildLabelFile, packingListHtml, packingRows, type CheckoutRow } from '../../core/checkout';
 import { checkoutModel } from '../../core/checkoutModel';
 import { applyFulfillment, applyPayment, applyPlantCost, applySaleCosts } from '../../core/mutations';
+import { flatShipping } from '../../core/chase';
 import { keptWords, profitPeriods, saleMoney } from '../../core/profit';
 import { COSTS_BLANK, PROFIT_COUNTED } from '../../core/profitCopy';
 import { formatDay, formatPrice, toDay } from '../../core/text';
@@ -206,9 +207,10 @@ export function LabelsView(p: ViewProps) {
 
 export function ProfitView(p: ViewProps) {
   const { data, commit } = p;
-  const months = useMemo(() => profitPeriods(data.records, data.sales, data.plants, 'month'), [data]);
+  const ship = useMemo(() => ({ profileFlat: flatShipping(data.profile?.shipping ?? ''), venueName: data.profile?.venueName ?? '' }), [data.profile]);
+  const months = useMemo(() => profitPeriods(data.records, data.sales, data.plants, 'month', ship), [data, ship]);
   const { sales, sale, setPicked } = useSaleView(data, p.now);
-  const money = sale ? saleMoney(sale, data.records, data.plants) : null;
+  const money = sale ? saleMoney(sale, data.records, data.plants, ship) : null;
   return (
     <>
       <Note>{PROFIT_COUNTED}</Note>

@@ -59,7 +59,8 @@ describe('season totals', () => {
 
   it('says when tiered shipping went uncounted', () => {
     expect(hasUncountedShipping(records, sales)).toBe(true);
-    expect(hasUncountedShipping(records.filter((r) => r.saleId !== 'oct30'), sales)).toBe(false);
+    // With the room's flat amount known, the older sale is counted too, and nothing is left unknown.
+    expect(hasUncountedShipping(records.filter((r) => r.saleId !== 'oct30'), sales, 6)).toBe(false);
   });
 });
 

@@ -14,7 +14,7 @@ export function checkoutModel(sale: Sale, profile: Profile, records: SaleRecord[
   const deadline = deadlineState(sale, room, now);
   const name = saleName(sale, room);
   const match = matchResponses(sale.checkout?.responses ?? [], rundown.buyers.map((b) => b.name), name, sale.checkout?.links);
-  const rows = buildCheckoutRows({ buyers: rundown.buyers, match, fulfillment: sale.fulfillment, profile: room, deadline });
+  const rows = buildCheckoutRows({ buyers: rundown.buyers, match, fulfillment: sale.fulfillment, profile: room, deadline, saleFlat: sale.shippingCharge });
   const link = prefilledLink(room.formLink ?? '', name);
   return { room, rundown, deadline, name, match, rows, link, now };
 }

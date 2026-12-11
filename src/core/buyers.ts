@@ -5,8 +5,14 @@
 import { formatPrice } from './text';
 import type { SaleRecord } from './types';
 
+/**
+ * The key a name is matched by: case, spacing and punctuation set aside, any language's letters and digits kept.
+ * Two different names never fold to the same empty key, so a name made only of marks keeps what it has.
+ */
 export function buyerKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const folded = name.normalize('NFKC').toLowerCase();
+  const key = folded.replace(/[^\p{L}\p{N}]/gu, '');
+  return key || folded.replace(/\s+/g, '');
 }
 
 export interface BuyerHistory {

@@ -9,6 +9,7 @@
 import { SHOWCASE, itemWords, showcaseWord } from './brand';
 import { buyerKey, firstName } from './buyers';
 import { flatShipping } from './chase';
+import { resolveCharge } from './shippingCharge';
 import type { RundownBuyer } from './rundown';
 import { marketLabelOf, marketZoneOf, msToWall, wallToMs } from './marketTime';
 import { formatDeadline, runnerUp, type ChanceCard } from './secondChance';
@@ -441,12 +442,15 @@ export function buildCheckoutRows({
   fulfillment,
   profile,
   deadline,
+  saleFlat,
 }: {
   buyers: RundownBuyer[];
   match: MatchResult;
   fulfillment: Record<string, Fulfillment> | undefined;
   profile: Profile;
   deadline: DeadlineState;
+  /** The flat shipping kept on the sale when it closed, when it has one. */
+  saleFlat?: number | null;
 }): CheckoutRow[] {
   const flat = flatShipping(profile.shipping);
   return buyers.map((b) => {
@@ -454,8 +458,7 @@ export function buildCheckoutRows({
     const response = match.matched.get(key) ?? null;
     const f = fulfillment?.[key] ?? {};
     const pickup = response?.pickup ?? false;
-    const override = f.shippingCharge ?? null;
-    const shippingCharge = pickup ? 0 : override !== null ? override : flat;
+    const shippingCharge = resolveCharge({ pickup, typed: f.shippingCharge, saleFlat, profileFlat: flat });
     const paid = b.payment === 'paid';
     const shipped = !!f.shipped;
     const contacted = !!response;
@@ -635,4 +638,33 @@ export function profileForReminder(row: Pick<CheckoutRow, 'pickup' | 'shippingCh
   if (row.pickup) return { ...room, shipping: '' };
   if (row.shippingCharge !== null && flatShipping(room.shipping) === null) return { ...room, shipping: `$${row.shippingCharge} flat` };
   return room;
+}
+
+/**
+ * What shipping adds for each buyer of one sale, keyed by buyer, from the same rules checkout uses. Used by the
+ * profit view, the season totals and the tax export so a pickup buyer is zero everywhere and an amount typed for
+ * one buyer counts everywhere. Null means that buyer's charge is still unknown.
+ */
+export function saleCharges(
+  sale: Pick<Sale, 'name' | 'opens' | 'createdAt' | 'checkout' | 'fulfillment' | 'shippingCharge'>,
+  buyerNames: string[],
+  profileFlat: number | null,
+  venueName = '',
+): Map<string, number | null> {
+  const match = matchResponses(sale.checkout?.responses ?? [], buyerNames, saleName(sale, { venueName }), sale.checkout?.links);
+  const out = new Map<string, number | null>();
+  for (const name of buyerNames) {
+    const key = buyerKey(name);
+    if (!key || out.has(key)) continue;
+    out.set(
+      key,
+      resolveCharge({
+        pickup: match.matched.get(key)?.pickup ?? false,
+        typed: sale.fulfillment?.[key]?.shippingCharge,
+        saleFlat: sale.shippingCharge,
+        profileFlat,
+      }),
+    );
+  }
+  return out;
 }

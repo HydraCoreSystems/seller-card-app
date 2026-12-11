@@ -16,11 +16,24 @@ export function formatPrice(price: number | null): string {
   return `$${whole ? Math.round(price) : price.toFixed(2)}`;
 }
 
-/** Reads "25", "$25", "25.50" or "$1,200". Returns null for anything else. */
+/** The most a single price or charge can be. Anything above it is a typo, not a price. */
+export const MAX_PRICE = 1_000_000;
+
+/**
+ * Reads "25", "$25", "25.50", "$1,200" or "12,50". Returns null for anything else, so a doubtful amount is
+ * refused out loud instead of guessed. Digits split by a space never merge, a comma before exactly three digits
+ * is a thousands group, a comma before exactly two digits at the end is a decimal comma, and more than two
+ * decimals is refused rather than cut.
+ */
 export function parsePrice(input: string): number | null {
-  const cleaned = input.replace(/[$,\s]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  return Number(cleaned);
+  const t = input.trim().replace(/^\$\s*/, '');
+  if (!t || /\s/.test(t)) return null;
+  let n: number;
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(t)) n = Number(t.replace(/,/g, ''));
+  else if (/^\d+(\.\d{1,2})?$/.test(t)) n = Number(t);
+  else if (/^\d+,\d{2}$/.test(t)) n = Number(t.replace(',', '.'));
+  else return null;
+  return Number.isFinite(n) && n >= 0 && n <= MAX_PRICE ? n : null;
 }
 
 export function plantDisplayName(name: string, noid: boolean): string {

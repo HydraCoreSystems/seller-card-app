@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import { COSTS_BLANK, COST_HINT, PROFIT_COUNTED, PROFIT_TEASER } from '../../../core/profitCopy';
+import { flatShipping } from '../../../core/chase';
 import { keptWords, saleMoney } from '../../../core/profit';
 import { formatPrice } from '../../../core/text';
 import { useSale, useStore } from '../../../lib/store';
@@ -36,7 +37,7 @@ export default function MoneyScreen() {
     );
   }
 
-  const m = saleMoney(sale, store.records, store.plants);
+  const m = saleMoney(sale, store.records, store.plants, { profileFlat: flatShipping(store.profile?.shipping ?? ''), venueName: store.profile?.venueName ?? '' });
   const setCost = (plantId: string, cost: number | null) => {
     const p = store.plants.find((x) => x.id === plantId);
     if (p) store.savePlant({ ...p, cost });

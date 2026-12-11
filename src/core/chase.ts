@@ -6,14 +6,19 @@
 import { itemWords, showcaseWord } from './brand';
 import { firstName } from './buyers';
 import { formatDeadline } from './secondChance';
-import { formatDay, formatPrice, joinLines } from './text';
+import { formatDay, formatPrice, joinLines, parsePrice } from './text';
 import type { Profile } from './types';
 import type { RundownBuyer } from './rundown';
 
-/** The shipping charge when the seller's shipping text names one plain amount, like "$8 flat". */
+/**
+ * The shipping charge when the seller's shipping text names one plain amount, like "$8 flat" or "$1,200 freight".
+ * Null when it names none, names more than one, or names an amount that cannot be read for certain
+ * (like "$8.999" or "$1 200"), so the seller is asked instead of the app guessing.
+ */
 export function flatShipping(text: string): number | null {
-  const amounts = text.match(/\$\s?\d+(?:\.\d{1,2})?/g) ?? [];
-  return amounts.length === 1 ? Number(amounts[0].replace(/[$\s]/g, '')) : null;
+  const amounts = [...text.matchAll(/\$\s?\d[\d,]*(?:\.\d+)?(?:[ \u00a0]\d{3}(?!\d))?/g)].map((m) => m[0]);
+  if (amounts.length !== 1) return null;
+  return parsePrice(amounts[0]);
 }
 
 export function reminderMessage(
