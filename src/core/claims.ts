@@ -511,53 +511,234 @@ function asksNext(text: string): boolean {
   });
 }
 
-/** "Pass" only when passing is the act, never "could not pass this up" or "pass the word". */
-function passes(text: string): boolean {
-  return lands(text, /\bpass(?:ing)?\b/g, (m) => {
-    const rest = after(text, m);
-    if (/^\s+(?:the\s+(?:word|salt)|along|by|through|out|around)\b/.test(rest)) return false;
-    // A pass that names the lot, the claim, the spot, or this one is a release, whatever reason or
-    // person follows it: "pass lot 3 to save money", "pass lot 3 to someone else". The lot then
-    // moves by arrival order, never to a chosen buyer.
-    if (/^\s+(?:on\s+(?:lot|#|\d|this)|lot\b|#|\d|this\s+one\b|(?:my|the|your|our)\s+(?:claim|spot|place)\b)/.test(rest)) return true;
-    // Handing a thing onward is not giving up a claim, but only a real person receives it.
-    // A purpose after "to" ("to save my budget") is not a recipient.
-    if (/\bto\s+(?:(?:a|an|my|your|his|her|their|our|the)\s+)?(?:friend|sister|brother|mom|mother|dad|father|daughter|son|wife|husband|neighbor|neighbour|coworker|cousin|aunt|uncle|grandma|grandpa|grandmother|grandfather|kid|child|partner|girlfriend|boyfriend|roommate|teacher|boss|family|him|her|them)\b/.test(rest)) return false;
-    // "pass the box on", "pass the bowl around at dinner": a thing moving onward, no lot named.
-    if (/^\s+(?:the|a|an|my|it|this|that)\b[^,.;!?]*\b(?:on|along|around)\b(?!\s+(?:lot|#|\d))/.test(rest)) return false;
-    if (/^\s*(?:please|sorry|thanks|thank you|for now)?\s*$/.test(rest)) return true;
-    if (/^\s+(?:on|this|it|that|lot|#|\d|please|up)\b/.test(rest)) return true;
-    if (/^\s+(?:the|a|an|my|your|our|some)\s+\w+/.test(rest)) return true;
-    return /\b(?:i|i'll|will|am|sorry|just|please|gonna|going to|have to|need to|must|actually)\s+$/.test(before(text, m));
-  });
+/*
+ * A release said with a reason, or with a person named after it, is still a release. "Pass lot 3 to save
+ * money" names a purpose, not a recipient, and "pass lot 3 to Bo" gives the lot back to the queue: claims
+ * resolve strictly by arrival order, the first claim wins because the clock says so, and no buyer or
+ * seller chooses the next winner. The one shape set apart is handing a THING onward, "pass the box on to a
+ * friend", "pass the bowl around at dinner", "give it to my sister". On its own in a sale thread that is
+ * still the buyer letting go, so it releases. Beside a claim in the same comment it is what the buyer plans
+ * to do with the thing they just claimed, so the claim stands. A pass that names the lot, a claim, a spot,
+ * or the queue itself is never that shape, whatever follows it.
+ */
+type LetGo = 'release' | 'handoff' | null;
+
+/** A purpose after "to", never a person: "to save money", "to be fair", "to pay rent", "to fix my car". */
+const PURPOSE_TO =
+  /\bto\s+(?:save|be|pay|keep|stay|make|avoid|cut|fix|feed|buy|cover|afford|stick|remain|leave|go|get|have|do|let|help|reduce|limit|watch|protect|focus|wait|try|budget|spend|use|put|take|hold|free|clear|meet|catch|finish|start|stop|skip|sit|stand|look|see|think|figure|sort|deal|handle|manage|prioritise|prioritize|not|never|just|really|actually)\b/;
+/** The queue named as the receiver, which is a release however it is said. */
+const QUEUE_TO = /\bto\s+(?:the\s+)?(?:next|someone|somebody|anyone|anybody|whoever|another|other|first)\b/;
+/** The lot, the claim or the place in line named outright. */
+const NAMES_THE_LOT = /\b(?:lots?\s*#?\s*\d|#\s*\d|claim|spot|place in line|turn|dibs)\b/;
+
+const stronger = (a: LetGo, b: LetGo): LetGo => (a === 'release' || b === 'release' ? 'release' : (a ?? b));
+
+/** Handing a thing onward: a particle, a person after "to", or a plan said in the future. */
+function handsOnward(head: string, rest: string): boolean {
+  if (/\b(?:on|along|around|onward|over)\b/.test(rest) && !/^\s+on\s+(?:this|that|it|the|a|an|my|lot|#|\d)\b/.test(rest)) return true;
+  if (/\bto\s+(?!me\b|us\b|lot\b|#|\d)\w/.test(rest) && !PURPOSE_TO.test(rest)) return true;
+  return /\b(?:will|'ll|going to|gonna|plan(?:ning)? to|want to|hoping to)\s+$/.test(head);
 }
 
-/** "Backup" only when being the backup is the act, never a backup plan, payment, card, or address. */
+/** "Pass" only when passing is the act, never "could not pass this up" or "pass the word". */
+function passes(text: string): LetGo {
+  let out: LetGo = null;
+  for (const m of text.matchAll(/\bpass(?:ing)?\b/g)) {
+    if (negatedAt(text, m.index)) continue;
+    const rest = after(text, m);
+    const head = before(text, m);
+    if (/^\s+(?:the\s+(?:word|salt|message|news|test|exam|class|quiz|inspection|time|bar)|along|by|through|out|around|away)\b/.test(rest)) continue;
+    const said =
+      /^\s*(?:please|sorry|thanks|thank you|for now|today|this time|on this one)?\s*$/.test(rest) ||
+      /^\s+(?:on|this|it|that|lot|#|\d|please|up|for now|today)\b/.test(rest) ||
+      /^\s+(?:the|a|an|my|your|our|some)\s+\w+/.test(rest) ||
+      /\b(?:i|i'll|will|am|sorry|just|please|gonna|going to|have to|need to|must|actually)\s+$/.test(head);
+    if (!said) continue;
+    // The lot, the claim, the spot, the queue, a purpose, or passing on a thing: a release, full stop.
+    // "Pass on the bowl" declines it. "Pass the bowl on" hands it over, which is the shape below.
+    if (
+      NAMES_THE_LOT.test(rest) ||
+      QUEUE_TO.test(rest) ||
+      PURPOSE_TO.test(rest) ||
+      /^\s+on\s+(?:this|that|it|the|a|an|my|lot|#|\d)\b/.test(rest) ||
+      /^\s+(?:up|for now|today|this time)\b/.test(rest) ||
+      /^\s+(?:this|that|it)\s+up\b/.test(rest) ||
+      /^\s*(?:please|sorry|thanks|thank you)?\s*$/.test(rest) ||
+      /^\s+on\s*(?:please|sorry)?\s*$/.test(rest)
+    ) {
+      out = stronger(out, 'release');
+    } else if (handsOnward(head, rest)) {
+      out = stronger(out, 'handoff');
+    } else {
+      out = stronger(out, 'release');
+    }
+  }
+  return out;
+}
+
+/**
+ * Giving or handing the lot away releases it to the queue, never to the person named: "give lot 3 to the
+ * next person", "hand lot 3 to Bo", "give up my claim". Giving a thing to a friend is the handoff shape
+ * above. "Give me lot 3" and "give it to me" ask for the lot and release nothing.
+ */
+function handsAway(text: string): LetGo {
+  let out: LetGo = null;
+  for (const m of text.matchAll(/\b(?:give|giving|gave|hand|handing|transfer(?:ring)?|surrender(?:ing)?|relinquish(?:ing)?)\b/g)) {
+    if (negatedAt(text, m.index)) continue;
+    const rest = after(text, m);
+    if (/^\s+(?:me|us|you|thanks|thank|a\s+(?:minute|moment|second|sec|bit|shout|look))\b/.test(rest)) continue;
+    if (/\bto\s+(?:me|us)\b/.test(rest)) continue;
+    if (!/^\s+(?:up|over|on|lot|#|\d|it|this|that|the|a|an|my|your|our|back)\b/.test(rest)) continue;
+    if (NAMES_THE_LOT.test(rest) || QUEUE_TO.test(rest) || /^\s+(?:up|back)\b/.test(rest)) {
+      out = stronger(out, 'release');
+    } else if (handsOnward(before(text, m), rest)) {
+      out = stronger(out, 'handoff');
+    }
+  }
+  return out;
+}
+
+/**
+ * Release talk with no pass word in it, each bound to the lot or the claim so ordinary talk stays talk:
+ * "withdraw my claim" but never "withdraw cash", "I am out on lot 3" but never "I am out of town",
+ * "let the next person have it" but never "let me have it". A named receiver never becomes the winner;
+ * the lot goes back to arrival order.
+ */
+/**
+ * A take back word bound to what it takes back. The verb alone decides nothing: "withdraw cash", "withdraw
+ * my money", "withdraw from savings", "cancel my other plans", "my party was cancelled", "the new release"
+ * and "it was unclaimed" are talk, while the bare word, the lot, a claim, a spot, this one, it, or a reason
+ * for letting go is the act. A passive form needs the lot or the claim in front of it ("lot 3 was
+ * cancelled"), and a noun in front ("new release") is never a verb. Withdraw takes a narrower reason than
+ * the others, because withdrawing to pay is cash talk and withdrawing to save is letting go.
+ */
+function boundTakeBack(text: string, m: RegExpExecArray): boolean {
+  const head = before(text, m);
+  const rest = after(text, m);
+  if (/\b(?:a|an|the|new|press|latest|official|first|next)\s+$/.test(head) && /^release/.test(m[0])) return false;
+  if (/\b(?:is|was|are|were|been|got|gets|be)\s+$/.test(head)) {
+    return /\b(?:lots?\s*#?\s*\d|#\s*\d|claim|spot|dibs)(?:\s+\w+){0,3}\s*$/.test(head);
+  }
+  if (/^\s*(?:please|sorry|thanks|thank you|today|now|for now|this time|after all)?\s*$/.test(rest)) return true;
+  if (/^\s+(?:please|sorry)\s+(?:lot|#|\d|this|it)\b/.test(rest)) return true;
+  if (/^\s+(?:because|due to|for now|today|this time)\b/.test(rest)) return true;
+  if (/^withdr/.test(m[0]) ? /^\s+to\s+(?:save|be|avoid|cut|keep|stay|stick|watch|make room)\b/.test(rest) : /^\s+to\b/.test(rest)) return true;
+  // A bare number after withdraw is money ("withdraw 20 dollars"), never a lot; the lot is named outright.
+  if (/^\s+(?:lots?\s*#?\s*\d|#\s*\d|claim|spot|dibs|bid|it)\b/.test(rest)) return true;
+  if (!/^withdr/.test(m[0]) && /^\s+\d(?!\d*\s*(?:dollars?|bucks|%))/.test(rest)) return true;
+  if (/^\s+(?:this|that)(?:\s+one)?(?:\s+(?:please|sorry|today|for now|to|because|due|on|lot|#)\b.*)?\s*$/.test(rest)) return true;
+  if (/^\s+(?:my|our|your|the)\s+(?:claim|spot|dibs|bid|lot|one|item|order|purchase)\b/.test(rest)) return true;
+  if (/^\s+(?:on|for|from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|item|one)|my\s+(?:claim|spot))\b/.test(rest)) return true;
+  return /^\s+me(?:\s+(?:from|off|out)\b.*)?\s*$/.test(rest);
+}
+
+function letsGo(text: string): boolean {
+  return (
+    lands(text, /\b(?:withdraw(?:ing|n|s)?|withdrew)\b/g, (m) => boundTakeBack(text, m)) ||
+    // "I am out on lot 3" and a bare "I am out" let go. Out of town, out shopping, out with friends do not.
+    lands(text, /\b(?:i am|i'm|im|count me|i will be|i'll be)\s+out\b/g, (m) => {
+      const rest = after(text, m);
+      return (
+        /^\s*(?:please|sorry|thanks|thank you|today|now|for now|this time)?\s*$/.test(rest) ||
+        /^\s+(?:on|for|of)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|item|one))\b/.test(rest) ||
+        /^\s+(?:because|due to|to save)\b/.test(rest)
+      );
+    }) ||
+    lands(text, /\blet\b/g, (m) => {
+      const rest = after(text, m);
+      if (/^\s+(?:me|us)\b/.test(rest)) return false;
+      if (/^\s+(?:it|this|that|the\s+\w+|lot\s*#?\s*\d|#\s*\d|my\s+(?:claim|spot))\s+go\b/.test(rest)) return true;
+      return (
+        /^\s+(?:the\s+)?(?:next|someone|somebody|anyone|anybody|whoever|another|other)(?:\s+(?:person|buyer|bidder|one|else|in line))?\s+have\s+(?:it|this|that|lot|#|\d|the|my)\b/.test(rest) ||
+        /^\s+\w+\s+have\s+(?:it|this|that|lot|#|\d|my\s+(?:claim|spot))\b/.test(rest)
+      );
+    }) ||
+    // Backing out of the lot lets go. Backing out of a driveway or a parking spot does not.
+    lands(text, /\bback(?:ing|s|ed)?\s+out\b/g, (m) => {
+      const rest = after(text, m);
+      return (
+        /^\s*(?:please|sorry|today|now|for now|this time)?\s*$/.test(rest) ||
+        /^\s+(?:of|on|for)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|item|one|sale)|my\s+(?:claim|spot))\b/.test(rest) ||
+        /^\s+(?:because|due to|to save|to be fair)\b/.test(rest)
+      );
+    }) ||
+    lands(text, /\b(?:drop|dropping|remove|removing|take back|taking back|retract(?:ing)?)\b/g, (m) =>
+      /^\s+(?:(?:my|the|this|that)?\s*(?:claim|spot|lot|#|\d|it|this one)|me\s+(?:from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|line|queue|list for)))\b/.test(after(text, m)),
+    ) ||
+    /\b(?:changed my mind|scratch that)\b/.test(text) ||
+    lands(text, /\btake me off\b/g, (m) =>
+      /^\s*(?:please|sorry)?\s*$/.test(after(text, m)) ||
+      /^\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|line|queue))\b/.test(after(text, m)),
+    )
+  );
+}
+
+/**
+ * "Backup" only when being the backup is the act: "backup", "backup lot 3", "backup please", "put me as
+ * backup", "I will be backup", "backup buyer here". A backup plan, payment, card, account, address or
+ * email is a thing the word modifies, and the word after it is what says so, so an unrecognised word
+ * after backup reads as talk rather than demoting a real claim. The same for a backup kept for a payment
+ * that might fail.
+ */
+const PAYMENT_TALK = /\b(?:payment|pay|paid|venmo|paypal|cash ?app|zelle|card|bank|app|shipping|address|email|phone|funds|money|invoice|cash|savings|account)\b/;
+/**
+ * A condition that names the lot coming free: another buyer cancelling, passing, releasing, backing out or
+ * not paying, or the sale falling through. "Backup if they do not pay" queues. "Backup if Venmo fails",
+ * "backup if my card declines" and "backup if it rains" name no lot coming free, so beside a claim in the
+ * same comment they are talk and never demote it. On their own a conditional queue word keeps the
+ * behaviour conditional claims have always had, pending a ruling.
+ */
+const LOT_COMES_FREE =
+  /\b(?:cancel\w*|pass(?:es|ed|ing)?|release\w*|unclaim\w*|back(?:s|ing)? out|withdraw\w*|drops? (?:it|out)|changed? (?:their|her|his) mind|falls? through|fell through|becomes? available|is available|opens? up|comes? back|(?:does ?n'?t|do not|does not|don't|did ?n'?t|never) pay|fails? to pay|no ?show\w*|ghosts?|lets? (?:it|this) go|gives? (?:it|up)|available)\b/;
+/** The condition after a conditional backup or next, or nothing when the queue word carries no condition. */
+function queueCondition(text: string): { at: number; condition: string } | null {
+  const m = text.match(/\b(?:back ?up|next)\s+(?:if|when|in case|unless|should)\b/);
+  return m ? { at: m.index!, condition: text.slice(m.index! + m[0].length) } : null;
+}
 function asksBackup(text: string): boolean {
+  // "Second please" and "put me second for lot 3" queue behind the winner. A second bowl does not.
+  const second = lands(text, /\bsecond\b/g, (m) => {
+    const rest = after(text, m);
+    return /^\s*(?:please)?\s*$/.test(rest) || /^\s+(?:please|in line|lot\s*#?\s*\d|#\s*\d|(?:for|on)\s+(?:lot|#|\d|this|it))\b/.test(rest);
+  });
+  if (second) return true;
   return lands(text, /\bback ?up\b/g, (m) => {
     const rest = after(text, m);
-    // Being the backup is said bare or aimed at a lot: "backup", "backup lot 3 please",
-    // "put me as backup", "backup if they cancel". Backup modifying another noun is talk.
-    return /^\s*(?:please|sorry|thanks|thank you)?\s*$/.test(rest) ||
-      /^\s+(?:please|lot\b|#|\d|for\b|on\b|if\b|in\s+line\b|sold\b|claim\b|mine\b|thanks\b)/.test(rest);
+    if (/^\s*(?:please|sorry|thanks|thank you)?\s*$/.test(rest)) return true;
+    if (/^\s+(?:in case|if|when|should|unless)\b/.test(rest)) return LOT_COMES_FREE.test(rest) || !PAYMENT_TALK.test(rest);
+    if (/^\s+(?:on|for)\s+(?:lot|#|\d|this|it|that|the\s+(?:lot|item|one))\b/.test(rest)) return true;
+    return /^\s+(?:please|thanks|thank you|here|today|just|only|too|behind|after|in line|buyer|bidder|spot|position|claim|claimed|sold|mine|dibs|lot\s*#?\s*\d|#\s*\d|\d)\b/.test(rest);
   });
 }
 
 /** Every act one clause performs, with the words that only look like acts already set aside. */
-function actsOf(text: string): Set<Act> {
+interface ClauseActs {
+  acts: Set<Act>;
+  /** The only release in the clause was handing a thing onward, which a claim beside it overrules. */
+  handoffOnly: boolean;
+}
+
+function actsOf(text: string): ClauseActs {
   const acts = new Set<Act>();
 
   const releases =
     lands(text, /\bwrong one\b/g) ||
-    lands(text, /\b(?:un ?claim(?:ed|ing)?|releasing|release[ds]?|withdraw(?:ing|n|s)?|cancel(?:led|ed|ing|ling)?)\b/g, (m) =>
-      !/^\s+(?:date|day|party)\b/.test(after(text, m)),
+    lands(text, /\b(?:un ?claim(?:ed|ing)?|releasing|release[ds]?|cancel(?:led|ed|ing|ling|s)?)\b/g, (m) =>
+      boundTakeBack(text, m),
     ) ||
-    lands(text, /\b(?:never ?mind|nvm)\b/g, (m) => !/^\s+the\s+(?:price|shipping|cost|mess)\b/.test(after(text, m))) ||
+    // Bare or bound to the lot. "Never mind my question" and "never mind the shipping" take nothing back.
+    lands(text, /\b(?:never ?mind|nvm)\b/g, (m) => {
+      const rest = after(text, m);
+      return (
+        /^\s*(?:please|sorry|thanks|thank you|today|for now)?\s*$/.test(rest) ||
+        /^\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|it|this|that|my\s+(?:claim|spot)|on\s+(?:lot|#|\d|this))\b/.test(rest)
+      );
+    }) ||
     // "Do not want this one" takes a claim back. "Do not want to miss it" is a buyer hurrying to claim.
     /\b(?:don't|dont|do not|no longer)\s+want\s+(?:it|this|that|them|these|those|any|the\s+(?:lot|item|plant|one)|lot|#|\d|anymore)\b/.test(text) ||
     /\b(?:don't|dont|do not)\s+want\s*$/.test(text.trim()) ||
-    passes(text);
-  if (releases) acts.add('release');
+    letsGo(text);
+  const letGo = stronger(passes(text), handsAway(text));
 
   if (asksBackup(text) || asksNext(text)) acts.add('backup');
 
@@ -578,24 +759,38 @@ function actsOf(text: string): Set<Act> {
     lands(text, /\b(?:i'?ll take|i will take|take it|want it)\b/g, (m) => !/\b(?:you|they|he|she)\s+$/.test(before(text, m)));
   if (claims) acts.add('claim');
 
-  return acts;
+  // A thing handed onward in the very clause that claims it is the plan for the thing, not a take back.
+  const handoffOnly = !releases && letGo === 'handoff' && !claims && !acts.has('backup');
+  if (releases || letGo === 'release' || handoffOnly) acts.add('release');
+  return { acts, handoffOnly };
 }
 
 /** What one clause does, or nothing when it asks a question or only talks. */
-function clauseIntent(clause: Clause): Intent {
-  if (isQuestion(clause)) return null;
+function clauseIntent(clause: Clause): { intent: Intent; handoffOnly: boolean; queueTalk: boolean } {
+  if (isQuestion(clause)) return { intent: null, handoffOnly: false, queueTalk: false };
   let text = clause.text.trim();
   // A condition of its own performs nothing, apart from an act said after it with no comma:
   // "if shipping is free claim lot 3". Another buyer cancelling inside it is never this buyer's release.
   if (/^(?:if|unless)\b/.test(opening(text))) {
-    const acts = actsOf(text);
-    return acts.has('backup') ? 'backup' : acts.has('claim') ? 'claim' : null;
+    const { acts } = actsOf(text);
+    return { intent: acts.has('backup') ? 'backup' : acts.has('claim') ? 'claim' : null, handoffOnly: false, queueTalk: false };
   }
   // "Claim if they release it" and "next if they cancel": the act stands before the condition.
   const condition = text.match(/\b(?:if|unless)\b/)?.index ?? 0;
-  if (condition > 0 && actsOf(text.slice(0, condition)).size) text = text.slice(0, condition);
-  const acts = actsOf(text);
-  return acts.has('release') ? 'release' : acts.has('backup') ? 'backup' : acts.has('claim') ? 'claim' : null;
+  // A backup kept for a payment that might fail is talk, so its condition is read before it is cut away.
+  // A conditional queue word whose condition names no lot coming free is talk beside a claim, in this
+  // clause or another one, and keeps its conditional reading only when nothing claims beside it.
+  const queued = queueCondition(text);
+  const weakQueue = queued !== null && !LOT_COMES_FREE.test(queued.condition);
+  const paymentBackup = queued !== null && weakQueue && /^back ?up\b/.test(text.slice(queued.at)) && PAYMENT_TALK.test(queued.condition);
+  if (paymentBackup) text = text.replace(/\bback ?up\b/, ' ');
+  else if (queued !== null && weakQueue && actsOf(text.slice(0, queued.at)).acts.has('claim')) {
+    text = text.slice(0, queued.at) + text.slice(queued.at).replace(/^(?:back ?up|next)\b/, ' ');
+  }
+  if (condition > 0 && actsOf(text.slice(0, condition)).acts.size) text = text.slice(0, condition);
+  const { acts, handoffOnly } = actsOf(text);
+  const intent = acts.has('release') ? 'release' : acts.has('backup') ? 'backup' : acts.has('claim') ? 'claim' : null;
+  return { intent, handoffOnly: handoffOnly && intent === 'release', queueTalk: weakQueue && intent === 'backup' };
 }
 
 /**
@@ -640,9 +835,13 @@ function misreadIntent(words: string): Intent {
 function intentOf(words: string): Intent {
   if (/^c$/i.test(words.trim()) || isBareLotList(words)) return 'claim';
   const clauses = clausesOf(words);
-  const said = clauses
-    .map((clause) => ({ clause, intent: clauseIntent(clause) }))
-    .filter((s): s is { clause: Clause; intent: Act } => s.intent !== null);
+  const read = clauses
+    .map((clause) => ({ clause, ...clauseIntent(clause) }))
+    .filter((s): s is { clause: Clause; intent: Act; handoffOnly: boolean; queueTalk: boolean } => s.intent !== null);
+  // "Claim lot 3, I will pass the box on" claims the box and says where it is going. Handing a thing
+  // onward only releases when nothing else in the comment claims or queues for it.
+  const kept = read.some((s) => s.intent !== 'release') ? read.filter((s) => !s.handoffOnly) : read;
+  const said = kept.some((s) => s.intent === 'claim') ? kept.filter((s) => !s.queueTalk) : kept;
   if (!said.length) return misreadIntent(clauses.filter((c) => !isQuestion(c)).map((c) => c.text).join(' '));
   let act = said[0];
   for (const next of said.slice(1)) {
@@ -693,7 +892,7 @@ function listRest(text: string, from: number): { lots: FoundLot[]; end: number }
 }
 
 const ACT_WORD =
-  /\b(?:un ?claim(?:ed|ing)?|claim(?:ed|ing)?|sold|mine|dibs|next|back ?up|releasing|release[ds]?|never ?mind|nvm|cancel(?:led|ed|ing|ling)?|pass(?:ing)?|i'?ll take|i will take|take it|want it|(?:don't|dont|do not|no longer)\s+want|wrong one)\b/gi;
+  /\b(?:un ?claim(?:ed|ing)?|claim(?:ed|ing)?|sold|mine|dibs|next|back ?up|releasing|release[ds]?|never ?mind|nvm|cancel(?:led|ed|ing|ling)?|pass(?:ing)?|withdraw(?:ing)?|give|hand|i'?ll take|i will take|take it|want it|(?:don't|dont|do not|no longer)\s+want|wrong one)\b/gi;
 const AT_ACT = new RegExp(String.raw`^\s*[:,!]?\s*(?:please\s+)?(?:(?:on|for)\s+)?(?:this\s+one\s+)?` + LOT_NUMBER, 'i');
 
 /** The lot lists in one stretch of words. Bare lists count only when the stretch performs an act. */
