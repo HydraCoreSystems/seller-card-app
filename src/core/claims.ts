@@ -627,7 +627,11 @@ function boundTakeBack(text: string, m: RegExpExecArray): boolean {
   if (/^\s+(?:lots?\s*#?\s*\d|#\s*\d|claim|spot|dibs|bid|it)\b/.test(rest)) return true;
   if (!/^withdr/.test(m[0]) && /^\s+\d(?!\d*\s*(?:dollars?|bucks|%))/.test(rest)) return true;
   if (/^\s+(?:this|that)(?:\s+one)?(?:\s+(?:please|sorry|today|for now|to|because|due|on|lot|#)\b.*)?\s*$/.test(rest)) return true;
-  if (/^\s+(?:my|our|your|the)\s+(?:claim|spot|dibs|bid|lot|one|item|order|purchase)\b/.test(rest)) return true;
+  if (/^\s+(?:my|our|your|the)\s+(?:claim|spot|dibs|bid|lot|one|item)\b/.test(rest)) return true;
+  // An order or a purchase is the lot's only when the lot or the sale is named, or nothing else follows:
+  // "cancel my order with the other shop" is another shop's order.
+  const thing = rest.match(/^\s+(?:my|our|your|the)\s+(?:order|purchase)\b(.*)$/);
+  if (thing) return /^\s*(?:please|sorry|today|now|for now)?\s*$/.test(thing[1]) || /^\s+(?:for|on|of|in)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|that|the\s+(?:lot|sale|item|one))\b/.test(thing[1]);
   if (/^\s+(?:on|for|from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|item|one)|my\s+(?:claim|spot))\b/.test(rest)) return true;
   return /^\s+me(?:\s+(?:from|off|out)\b.*)?\s*$/.test(rest);
 }
@@ -663,6 +667,9 @@ function letsGo(text: string): boolean {
       );
     }) ||
     lands(text, /\b(?:drop|dropping|remove|removing|take back|taking back|retract(?:ing)?)\b/g, (m) =>
+      // Dropping or removing a thing is delivery or shelf talk unless the lot, the claim or the spot is named:
+      // "drop it off Friday", "remove it from the shelf". A bare "drop it" lets go only with nothing after it.
+      !/^\s+(?:it|this|that|them|this one)\s+(?:please\s+)?(?:off|by|at|over|back|in|out|up|down|here|there|with|to|around|on|from)\b(?!\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|the\s+(?:lot|line|queue)))/.test(after(text, m)) &&
       /^\s+(?:(?:my|the|this|that)?\s*(?:claim|spot|lot|#|\d|it|this one)|me\s+(?:from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|line|queue|list for)))\b/.test(after(text, m)),
     ) ||
     /\b(?:changed my mind|scratch that)\b/.test(text) ||
@@ -699,6 +706,8 @@ function asksBackup(text: string): boolean {
   // "Second please" and "put me second for lot 3" queue behind the winner. A second bowl does not.
   const second = lands(text, /\bsecond\b/g, (m) => {
     const rest = after(text, m);
+    // A second of time is not a place in line: "give me one second please", "just a second", "hold on a second".
+    if (/\b(?:a|one|another|each|every|per|half a|any|wait|hold on|hang on|just|give me|gimme|only)\s+$/.test(before(text, m))) return false;
     return /^\s*(?:please)?\s*$/.test(rest) || /^\s+(?:please|in line|lot\s*#?\s*\d|#\s*\d|(?:for|on)\s+(?:lot|#|\d|this|it))\b/.test(rest);
   });
   if (second) return true;
