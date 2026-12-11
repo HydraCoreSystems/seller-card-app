@@ -61,6 +61,9 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/bundle/release/app-release.aab "out/seller-card-app-${GITHUB_RUN_NUMBER}-unsigned.aab"
+          # The merge report says which library brought each permission into the manifest.
+          R=$(find android/app/build/outputs/logs -name 'manifest-merger-release-report.txt' | head -1)
+          if [ -n "$R" ]; then cp "$R" "out/seller-card-app-${GITHUB_RUN_NUMBER}.merge-report.txt"; else echo "::warning::No manifest merge report found."; fi
           if unzip -l out/*.aab | grep -qE 'META-INF/.*\.(RSA|EC|DSA)$'; then echo "::error::The bundle came out signed."; exit 1; fi
           ls -la out
       - name: Sign the bundle with the upload key
@@ -86,6 +89,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view play-bundle >/dev/null 2>&1 || gh release create play-bundle --prerelease --title "Play bundle (signed)" --notes "Signed .aab for the closed test track, ready to upload to the Play Console."
-          gh release upload play-bundle out/*.aab out/*.check.txt out/*.manifest.txt --clobber
+          shopt -s nullglob
+          gh release edit play-bundle --title "Play bundle (signed)"
+          gh release upload play-bundle out/*.aab out/*.check.txt out/*.manifest.txt out/*.merge-report.txt --clobber
       - name: Fail the run when the check is not clear
         run: test "$CHECK_STATUS" = 0

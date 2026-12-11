@@ -54,6 +54,22 @@ describe('intent by clause, not by any word anywhere', () => {
     const r = read(thread(['Pat Moreno', 'claim lot 3, I will pass the box on to a friend', '5m']));
     expect(winners(r, 3)).toEqual(['Pat Moreno']);
   });
+
+  it.each(['pass it on to my sister', 'I will pass the plant to a friend', 'pass the box on to a friend'])(
+    'handing a thing onward keeps the claim: "%s"',
+    (said) => {
+      const r = read(thread(['Pat Moreno', `claim lot 3, ${said}`, '5m']));
+      expect(winners(r, 3)).toEqual(['Pat Moreno']);
+    },
+  );
+
+  it.each(['Sorry, I have to pass the bowl, lot 3', 'Sorry, pass my claim on lot 3', 'Sorry, pass my spot on lot 3', 'pass lot 3', 'pass on lot 3', 'pass this one lot 3'])(
+    'a pass that names the lot with no one to receive it releases: "%s"',
+    (said) => {
+      const r = read(thread(['Ann One', 'claim lot 3', '9m'], ['Bo Two', 'claim lot 3', '8m'], ['Ann One', said, '7m']));
+      expect(winners(r, 3)).toEqual(['Bo Two']);
+    },
+  );
 });
 
 describe('questions never claim', () => {
