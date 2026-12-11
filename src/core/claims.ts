@@ -485,6 +485,15 @@ function lands(text: string, pattern: RegExp, ok: (m: RegExpExecArray) => boolea
   return false;
 }
 
+/**
+ * What may ride behind a bound act: a courtesy, or a reason for letting go. "Drop it thanks", "drop it for
+ * now", "cancel my order because my hours got cut". A place or a time ("drop it Friday", "on the porch") is
+ * never in this list, so it stays talk about the thing.
+ */
+const COURTESY_TAIL = /^\s*(?:(?:please|sorry|thanks|thank you|today|now|for now|after all|this time|anyway)\s*)*$/;
+const REASON_TAIL = /^\s*(?:(?:please|sorry|thanks|thank you)\s+)?(?:because|due to|since|to save|to be fair|to avoid|to cut|to keep|to stay|to pay)\b/;
+const letGoTail = (tail: string) => COURTESY_TAIL.test(tail) || REASON_TAIL.test(tail);
+
 const before = (text: string, m: RegExpExecArray) => text.slice(0, m.index);
 const after = (text: string, m: RegExpExecArray) => text.slice(m.index + m[0].length);
 
@@ -504,7 +513,13 @@ function asksNext(text: string): boolean {
     // "claim the next lot" names the lot after this one. "next lot 3" asks to be next on lot 3.
     if (/\bthe\s+$/.test(head) && /^\s+(?:lot|item|plant|one)\b(?!\s*#?\s*\d)/.test(rest)) return false;
     if (/\b(?:pay|paid|ship|shipping|see|talk|send)\s+(?:you\s+|it\s+)?$/.test(head) && !rest.trim()) return false;
-    if (!opening(head)) return true;
+    // Opening the clause, "next" asks to be next only when what follows is bare, a courtesy, a place in line,
+    // a lot, a claim word or a condition. Any other noun ("next paycheck", "next invoice") is talk.
+    if (!opening(head)) {
+      return /^\s*(?:(?:please|thanks|thank you)\s*)*$/.test(rest) ||
+        /^\s+(?:up|spot|position|buyer|bidder|person|one)\s*(?:(?:please|thanks|thank you)\s*)*$/.test(rest) ||
+        /^\s+(?:in\s+(?:line|the\s+(?:line|queue))|after|behind|please|thanks|thank you|sold|claim|claimed|mine|dibs|lot\b|#|\d|if|when|in case|should|unless|(?:on|for)\s+(?:lot|#|\d|this|it|the\s+(?:lot|item|one)))/.test(rest);
+    }
     if (/^\s*(?:please|in line|up|if|for|on|sold|claim|mine|dibs|thanks|thank you)?\s*$/.test(rest)) return true;
     if (/^\s+(?:please|in line|sold|claim|mine|dibs|lot\s*#?\s*\d|#\s*\d|\d)/.test(rest)) return true;
     return /\b(?:sold|claim|claimed|mine|dibs|me|be|am|i|please|want|backup|back up)\s+$/.test(head);
@@ -634,9 +649,15 @@ function boundTakeBack(text: string, m: RegExpExecArray): boolean {
   if (thing) {
     // Bare at the end of the clause, or bound to the lot, the sale or the item named in full. A bare digit,
     // "this" or "that" is not enough: "cancel my order on that other site" is some other order.
+    // The lot named in full binds the act, so any tail keeps it. The sale or the item named in full takes a
+    // courtesy or a reason after it. Bare takes the same.
     return (
-      /^\s*(?:please|sorry|today|now|for now)?\s*$/.test(thing[1]) ||
-      /^\s+(?:for|on|of|in)\s+(?:lots?\s*#?\s*\d+|#\s*\d+|the\s+(?:lot|sale|item))\s*(?:please|sorry|today|now)?\s*$/.test(thing[1])
+      letGoTail(thing[1]) ||
+      /^\s+(?:for|on|of|in)\s+(?:lots?\s*#?\s*\d+|#\s*\d+)\b/.test(thing[1]) ||
+      (() => {
+        const named = thing[1].match(/^\s+(?:for|on|of|in)\s+the\s+(?:lot|sale|item)\b(.*)$/);
+        return named !== null && letGoTail(named[1]);
+      })()
     );
   }
   if (/^\s+(?:on|for|from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|item|one)|my\s+(?:claim|spot))\b/.test(rest)) return true;
@@ -681,7 +702,7 @@ function letsGo(text: string): boolean {
       const pronoun = rest.match(/^\s+(?:it|this|that|them|this one)\b(.*)$/);
       if (pronoun) {
         return (
-          /^\s*(?:please|sorry|today|now)?\s*$/.test(pronoun[1]) ||
+          letGoTail(pronoun[1]) ||
           /^\s+(?:please\s+)?(?:from|on|for|off)\s+(?:lots?\s*#?\s*\d+|#\s*\d+|the\s+(?:lot|line|queue)|my\s+(?:claim|spot))\b/.test(pronoun[1])
         );
       }
@@ -725,8 +746,9 @@ function asksBackup(text: string): boolean {
     // A place in line is asked for structurally: "second" opens its clause (filler allowed), or a person is put
     // there, "put me second", "I am second". Any determiner, number or describing word in front of it in the
     // same phrase makes it a second of time: "one more second", "a quick second", "one little second".
-    if (!/^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|yep|hi|hello|also|actually)\s+)*(?:(?:put|count|list|add|make)\s+me(?:\s+(?:down|in|as|at))?\s+|(?:i(?:'m|\s*am|'ll\s+be|\s+will\s+be)|me)\s+(?:the\s+)?(?:in\s+)?)?$/.test(before(text, m))) return false;
-    return /^\s*(?:please)?\s*$/.test(rest) || /^\s+(?:please|in line|lot\s*#?\s*\d|#\s*\d|(?:for|on)\s+(?:lot|#|\d|this|it))\b/.test(rest);
+    if (!/^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|yep|hi|hello|also|actually)\s+)*(?:(?:put|count|list|add|make)\s+me(?:\s+(?:down|in|as|at))?\s+|(?:i(?:'m|\s*am|'ll\s+be|\s+will\s+be)|me)\s+(?:the\s+)?(?:in\s+)?|(?:i\s+)?(?:want|need|would\s+like|i'd\s+like|will\s+take|'ll\s+take|take)\s+(?:to\s+be\s+)?(?:the\s+)?)?$/.test(before(text, m))) return false;
+    return /^\s*(?:(?:please|thanks|thank you|sorry)\s*)*$/.test(rest) ||
+      /^\s+(?:(?:please|thanks|thank you)\s+)?(?:in\s+(?:line|queue|the\s+(?:line|queue))|spot|position|place|lot\s*#?\s*\d|#\s*\d|(?:for|on)\s+(?:lot|#|\d|this|it|the\s+(?:lot|item|one)))\b/.test(rest);
   });
   if (second) return true;
   return lands(text, /\bback ?up\b/g, (m) => {
