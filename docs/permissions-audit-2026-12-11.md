@@ -45,3 +45,10 @@ Build 13 had `android:allowBackup="true"`. That is the Expo config plugin defaul
 2. Confirm biometric, fingerprint and vibrate are gone and `allowBackup` is false in the finished bundle, not only in config.
 3. Save the manifest merge report so the exact AAR behind network state and install referrer is named.
 4. On a real Android phone, take a photo, pick a photo, read a screenshot, save a stamped photo and restore a data file. An SDK 24 to 32 phone is the proof that would let read storage come out.
+
+## Merge report result, bundle 16
+
+Read from the build's manifest merge report (docs/verification/android-bundle-16.merge-report.txt):
+
+1. `android.permission.ACCESS_NETWORK_STATE` comes from `com.google.android.datatransport:transport-backend-cct:3.1.8` and `transport-runtime:3.1.8` (Google Data Transport, which ML Kit and Play components use). It reads network state only. Kept, not blocked, because blocking a library permission without a phone run could break that library. Review again when a phone run exists.
+2. `com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE` comes from `com.android.installreferrer:installreferrer:2.2`. No app code reads an install referrer. Kept for now for the same reason; it is a candidate to block after phone proof of purchase and restore.
