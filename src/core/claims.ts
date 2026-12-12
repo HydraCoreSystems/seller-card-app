@@ -426,6 +426,8 @@ function clausesOf(words: string): Clause[] {
   const out: Clause[] = [];
   let at = 0;
   for (const m of text.matchAll(/[.!?;,:]+|\n+|\s+\bbut\b\s+|\s+[-–—]\s+/gi)) {
+    // A comma continuing a numeric list belongs to that object, not a new act.
+    if (m[0] === ',' && /\d$/.test(text.slice(at, m.index)) && listRest(text, m.index).lots.length) continue;
     out.push({ text: text.slice(at, m.index).toLowerCase(), asked: m[0].includes('?'), at, end: m.index });
     at = m.index + m[0].length;
   }
@@ -478,7 +480,7 @@ function isQuestion(clause: Clause): boolean {
 /**
  * True when any clause of a comment asks a question, by the same clause logic that keeps a
  * question from claiming. The claims screen uses it to set questions waiting for an answer
- * apart from other talk; a comment that claimed as well is in the queue, never in that talk.
+ * apart from other talk. A separate question can wait beside a claim on a different lot.
  */
 export function isQuestionComment(body: string): boolean {
   return clausesOf(spoken(body, [])).some(isQuestion);
@@ -516,7 +518,7 @@ function lands(text: string, pattern: RegExp, ok: (m: RegExpExecArray) => boolea
  * Anything else ("whenever you ship", "sometime this week", a manner adverb) is open: on its own the
  * bound release stands, because no talk slot refused it, while an explicit claim in the same comment
  * governs it as handling talk. Only a clause naming the claim, spot or lot itself as let go, a clear
- * release above, or a change of mind takes a claim beside it back. See actsOf and intentOf.
+ * release above, or a change of mind takes a claim beside it back. See actsOf and readings.
  */
 const COURTESY_PHRASE =
   /\b(?:and\s+)?(?:many\s+|much\s+|so\s+many\s+)?(?:thank you|thank u|thanks|thx)(?!\s+to\b)(?:\s+(?:so|very|ever so)\s+much|\s+a\s+(?:lot|bunch|million|ton)|\s+kindly|\s+again|\s+much)?\b|\bappreciate\s+(?:it|that|you)(?:\s+so\s+much)?\b|\b(?:i am|i'm|im)?\s*(?:so|very|really)?\s*sorry(?:\s+about\s+(?:that|this|it)|\s+for\s+the\s+(?:trouble|inconvenience|confusion|mix ?up|hassle|delay))?\b|\bwith\s+(?:much\s+|great\s+|deep\s+|real\s+)?(?:regret|sadness|apologies|gratitude|appreciation|thanks)\b|\bwith\s+a\s+heavy\s+heart\b|\b(?:my\s+)?apologies\b|\b(?:i\s+)?apologize\b|\bfor\s+the\s+(?:trouble|inconvenience|confusion|mix ?up|hassle|delay)\b|\bplease\b|\bkindly\b/gi;
@@ -1311,14 +1313,14 @@ const VENUE_BRAND =
 const VENUE_PHRASE = new RegExp(String.raw`\b(?:in|on|with|at|from|through|via) (?:a|an|the) (?:[a-z-]+ ){0,3}(?:${VENUE_NOUN}|grower|cent(?:re|er)|co-?op|app)\b`);
 const VENUE_NAME = /\b(on|through|via|in|at|with|from)\s+([a-z][a-z0-9']{2,})\b/g;
 // Payment, packaging, people and ordinary circumstances immediately after the preposition.
-const LOCAL_OBJECT = /^(?:standby|line|midday|home|work|friends|family|care|shipping|postage|tracking|insurance|packing|padding|bubble|wrap|extra|other|full|box|bag|you|here|now|scratch|today|us|change|approval|tax|delivery|pickup|free|sunday|tomorrow|regret|regrets|thanks|gratitude|money|funds|both|them|venmo|paypal|cash|payment)$/;
+const LOCAL_OBJECT = /^(?:backup|standby|line|midday|home|work|friends|family|care|shipping|postage|tracking|insurance|packing|padding|bubble|wrap|extra|other|full|box|bag|you|here|now|scratch|today|us|change|approval|tax|delivery|pickup|free|sunday|tomorrow|regret|regrets|thanks|gratitude|money|funds|both|them|venmo|paypal|cash|payment)$/;
 const NOT_A_PLACE_WORD =
   /^(?:paste|front|place|chat|there|advance|general|writing|return|person|queue|least|school|midnight|dinner|breakfast|lunch|supper|checkout|pickup|payment|bulk|former|latter|number|quantity|total|particular|addition|exchange|between|future|order|stock|error|honesty|passing|public|private|which|where|while|until|about|above|after|again|ahead|alone|always|another|around|before|behind|below|beside|beyond|inside|outside|though|through|toward|towards|under|within|without|yesterday|tomorrow|tonight|evening|morning|afternoon|weekend|weeknight|summer|winter|spring|autumn|january|february|march|april|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|great|short|small|large|whole|entire|every|other|almost|likely|really|simply|actually|please|thanks|sorry|before|during)$/;
 const venueInPiece = (piece: string): boolean => {
   if (OTHER_VENUE_DET.test(piece) || VENUE_BRAND.test(piece)) return true;
   if (VENUE_PHRASE.test(piece)) return true;
   for (const [, prep, word] of piece.matchAll(VENUE_NAME)) {
-    if (NOT_A_VENUE_NAME.test(word) || LOCAL_OBJECT.test(word) || TIME_OBJECT.test(word) || QUEUE_THING.test(word)) continue;
+    if (NOT_A_VENUE_NAME.test(word) || LOCAL_OBJECT.test(word) || TIME_OBJECT.exec(word)?.[0] === word || QUEUE_THING.test(word)) continue;
     if (!/^(on|through|via)$/.test(prep) && (word.length < 5 || NOT_A_PLACE_WORD.test(word))) continue;
     return true;
   }
@@ -1432,7 +1434,6 @@ function actsOf(text: string): ClauseActs {
 
 /** What one clause does, or nothing when it asks a question or only talks. */
 function clauseIntent(clause: Clause): { intent: Intent; handoffOnly: boolean; queueTalk: boolean; governedOnly: boolean } {
-  if (isQuestion(clause)) return { intent: null, handoffOnly: false, queueTalk: false, governedOnly: false };
   let text = clause.text.trim();
   // A condition of its own performs nothing, apart from an act said after it with no comma:
   // "if shipping is free claim lot 3". Another buyer cancelling inside it is never this buyer's release.
@@ -1502,14 +1503,132 @@ function misreadIntent(words: string): Intent {
   return null;
 }
 
-type Reading = { intent: Act; text: string };
-function readings(words: string): Reading[] {
-  if (/^c$/i.test(words.trim()) || isBareLotList(words)) return [{ intent: 'claim', text: words }];
-  // Split coordination only at an independent queue request, never inside a lot list.
-  const clauses = clausesOf(words.replace(/\s+and\s+(?=(?:queue me|put me|keep me|backup\b|wait in line))/gi, ', '));
+// Normalize only sale vocabulary. Keep the original comment for display and timestamps.
+const SMALL = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = 'zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const NUMBER_WORD = new RegExp(String.raw`\b(lots?\s+)(?:(${TENS.slice(2).join('|')})(?:[ -](${SMALL.slice(1,10).join('|')}))?|(${SMALL.join('|')}))\b`, 'gi');
+const ACTION_HEAD = String.raw`(?:claim(?:ing)?|sold|mine|dibs|take|buy|backup|back up|next|alternate|second|nil|waiting list|release|cancel|withdraw|drop|scratch|pass|let|give up|remove me from|queue me|put me|keep me|wait in line)`;
+const NEXT_FRAME = new RegExp(String.raw`(?:\s+(?:and|then)\s+|\s*[/|]\s*|(?<=\d)\s+(?=${ACTION_HEAD}\s+(?:(?:on|for) )?(?:lots? )?#?\d))(?=(?:(?:please|i|will|i'll|also|then|just)\s+)*${ACTION_HEAD}\b)`, 'gi');
+
+function frameText(raw: string): string {
+  return raw.replace(/’/g, "'")
+    // Preserve a price marker as a boundary so neither OCR nor a bare act can borrow its digits.
+    .replace(/[$£€]\s*\d+(?:[.,]\d+)*/g, '¤')
+    .replace(NUMBER_WORD, (_, prefix, tens, unit, small) =>
+      prefix + (small ? SMALL.indexOf(small.toLowerCase()) : TENS.indexOf(tens.toLowerCase()) * 10 + (unit ? SMALL.indexOf(unit.toLowerCase()) : 0)))
+    .replace(/\b(?:c+l+a+i+m+|s+o+l+d+|m+i+n+e+)\b/gi, word => word.replace(/(.)\1+/gi, '$1'))
+    .replace(/\b(claim|mine|sold|backup|next)!+\s*(?=(?:lots?\s*)?#?\d)/gi, '$1 ')
+    .replace(/!+\s*(?=[🙋✋🖐])/gu, ' ')
+    .replace(NEXT_FRAME, '; ');
+}
+
+// A reported, hypothetical or almost-performed act cannot change ownership, even via OCR.
+function unreal(raw: string): boolean {
+  const text = raw.trim();
+  return /\b(?:wish(?:ed)?|almost|nearly|would have|could have|should have|last (?:sale|auction|time|week|month|year))\b.*\b(?:claim\w*|sold|buy|take|releas\w*|backup|cancel\w*|mine|dibs|next)\b/.test(text) ||
+    /^(?:(?:someone|somebody)(?: else)?|they|she|he|you|i could|i would)(?! take (?:the |a )?(?:second|next|backup))\s+(?:please\s+)?(?:claim\w*|buy|take|release|cancel|backup|call dibs)\b/.test(text) ||
+    /\b(?:claimed|bought|sold|released|cancelled)\b.*\b(?:last|previous|prior) (?:sale|auction|time|week|month|year)\b/.test(text);
+}
+
+// Replace the governed object with a marker so every frame has the same list and unit rules.
+function objectSlot(text: string) {
+  const match = /(?:\b(?:lots?|items?|number)\s*#?\s*|#\s*|(?<![\w.$]))(\d{1,3})(?![\w%]|\.\d)/.exec(text);
+  if (!match) return null;
+  const end = match.index + match[0].length;
+  if (countedAfter(text.slice(end), true) && !/^\s+falls through\b/.test(text.slice(end))) return null;
+  const rest = listRest(text, end);
+  return {
+    shape: text.slice(0, match.index) + '@' + text.slice(rest.end),
+    lots: [Number(match[1]), ...rest.lots.map(l => l.lot)],
+  };
+}
+
+// Complete first-person requests can omit their object only under a seller's lot.
+const HAND = /(?:🙋|✋|🖐|👋)(?:[🏻-🏿])?(?:\u200d[♀♂])?\ufe0f?/gu;
+const SELF_REQUEST = /^(?:me(?: for| on)?|yes(?: please)?|please|pls|plz|bin|buy it now|count me in(?: for| on)?|i(?: will|'ll) buy|i am not passing on)$/;
+const QUEUE_FRAME = /^(?:(?:please |just |i will be |i am |put me |keep me |add me )*(?:nil|next(?: in line)?|in line|alternate|second|back ?up|waiting list|waitlist|standby|queue me)(?: (?:on|for|behind whoever got))? @|if @ falls through i am (?:next|backup))$/;
+const RELEASE_FRAME = /^(?:(?:i |i am )?(?:let(?:ting)? @ go|giv(?:e|ing) up @|(?:scratch|withdraw|release|cancel|drop) @(?: from my (?:tab|box))?|remove me from (?:(?:backup|the queue|the list) (?:on|for))?\s*@|(?:can't|cannot|can no longer|won't) (?:take|buy|keep|use) @))$/;
+
+type BoundAct = { intent: Act; lots: number[] };
+
+function requestFrame(clause: Clause, clauses: Clause[], index: number, section: boolean): BoundAct | undefined {
+  const text = clause.text.trim();
+  const standalone = clauses.length === 1;
+  const wait = index > 0 && /^if (?:the )?(?:winner|buyer|first person) (?:passes|backs out|cancels)$/.test(clauses[index - 1].text.trim());
+  const slot = objectSlot(text);
+  const shape = (slot?.shape ?? text).replace(HAND, ' me ').replace(/\s+/g, ' ').trim().replace(/\bme me\b/g, 'me');
+  // A short vocative after courtesy closes a request. It cannot introduce a new object.
+  const core = shape.replace(/\b(please|pls|thanks) [a-z]+$/, '$1').replace(/^(?:please |sorry )+/, '').replace(/(?: (?:please|pls|plz|ty|thanks|thank you))+$/, '');
+  const as = (intent: Act): BoundAct => ({ intent, lots: slot?.lots ?? [] });
+  if (!slot) {
+    if (standalone && section && (SELF_REQUEST.test(shape) || SELF_REQUEST.test(core))) return as('claim');
+    return undefined;
+  }
+  const queue = core.split(/\s+(?:if|when|should)\s+/)[0];
+  if (QUEUE_FRAME.test(queue)) return as('backup');
+  const release = core.replace(/\s+(?:because|since|due to)\s+.+$/, '').replace(/\s+(?:after all|for now|now|today|tonight)$/, '');
+  if (RELEASE_FRAME.test(release)) return as('release');
+  const [head, tail] = core.split('@').map(s => s.trim());
+  const request = SELF_REQUEST.test(head) && (!tail || tail === 'me') ||
+    !head && /^(?:(?:for|to) )?me$/.test(tail) ||
+    /^(?:put|add) @ (?:on|to|in) my (?:tab|box|order)$/.test(core);
+  if (request || (core === '@' && (standalone || (index === 0 && shape !== core)))) return as(wait ? 'backup' : 'claim');
+  return undefined;
+}
+
+// A recipient is an explicit full name, never a role, delivery destination or unnamed relative.
+function transferRecipient(raw: string): string | undefined {
+  const text = raw.trim().replace(/^please\s+|(?:\s+please)?[!.]*$/gi, '').trim();
+  const object = String.raw`(?:my )?(?:claim (?:on|for) )?(?:lot\s*#?\s*|#)?\d+`;
+  const name = String.raw`([\p{L}][\p{L}'’.-]*(?:\s+[\p{L}][\p{L}'’.-]*){1,2})`;
+  const to = new RegExp(`^(?:give|giving|transfer|transferring) ${object} to ${name}$`, 'iu');
+  const subject = new RegExp(`^${name} (?:can|may) (?:have|take) ${object}$`, 'iu');
+  const candidate = (to.exec(text) ?? subject.exec(text))?.[1];
+  if (candidate && !logisticsTo('to ' + candidate.toLowerCase()) && candidate.split(/\s+/).every(w => /^\p{Lu}/u.test(w)) &&
+      !/^(?:the|my|your|next|any|someone|anyone|whoever|ups|usps|fedex|dhl)\b/i.test(candidate)) return candidate;
+  return undefined;
+}
+
+type Reading = BoundAct & { text: string; recipient?: string };
+type ParsedFrame = Reading & {
+  handoffOnly: boolean;
+  queueTalk: boolean;
+  governedOnly: boolean;
+};
+
+// Read each object once, before applying the cross-clause rules. Explicit requests
+// are complete acts. The longer prose grammar can also yield governed handling talk.
+function parseFrame(words: string, clauses: Clause[], index: number, section: boolean): ParsedFrame | null {
+  const clause = clauses[index];
+  const text = clause.text.trim();
+  if (isQuestion(clause) || unreal(text) || otherSale(text)) return null;
+  const flags = { handoffOnly: false, queueTalk: false, governedOnly: false };
+  const recipient = transferRecipient(words.slice(clause.at, clause.end));
+  if (recipient) return { ...flags, recipient, intent: 'release', text, lots: objectSlot(text)?.lots ?? [] };
+  const request = requestFrame(clause, clauses, index, section);
+  if (request) return { ...flags, ...request, text };
+  const parsed = clauseIntent(clause);
+  const intent = parsed.intent;
+  return intent ? { ...parsed, intent, text, lots: lotsIn(text, intent) } : null;
+}
+
+function readings(raw: string, section = false): Reading[] {
+  const words = frameText(raw);
+  if (/^c$/i.test(words.trim()) || isBareLotList(words)) return [{ intent: 'claim', text: words, lots: lotsIn(words, 'claim') }];
+  const clauses = clausesOf(words);
+  // A correction cancels only the negated object, then claims the replacement.
+  if (clauses.length === 2 && !clauses.some(c => isQuestion(c) || unreal(c.text) || otherSale(c.text))) {
+    const slots = clauses.map(c => objectSlot(c.text.trim()));
+    const wrong = slots.find(s => /^(?:oops )?not @$/.test(s?.shape ?? ''));
+    const right = slots.find(s => /^(?:(?:i )?(?:meant|mean|claim|take|mine|sold) )?@$/.test(s?.shape ?? ''));
+    if (wrong && right) return [
+      { intent: 'release', text: wrong.shape, lots: wrong.lots },
+      { intent: 'claim', text: right.shape, lots: right.lots },
+    ];
+  }
   const read = clauses
-    .map((clause) => ({ clause, ...clauseIntent(clause) }))
-    .filter((s): s is { clause: Clause; intent: Act; handoffOnly: boolean; queueTalk: boolean; governedOnly: boolean } => s.intent !== null);
+    .map((_, index) => parseFrame(words, clauses, index, section))
+    .filter((frame): frame is ParsedFrame => frame !== null);
   // "Claim lot 3, I will pass the box on" claims the box and says where it is going. Handing a thing
   // onward only releases when nothing else in the comment claims or queues for it.
   const unhanded = read.some((s) => s.intent !== 'release') ? read.filter((s) => !s.handoffOnly) : read;
@@ -1519,32 +1638,27 @@ function readings(words: string): Reading[] {
   const kept = unhanded.some((s) => s.intent === 'claim') ? unhanded.filter((s) => !s.governedOnly) : unhanded;
   const said = kept.some((s) => s.intent === 'claim') ? kept.filter((s) => !s.queueTalk) : kept;
   if (!said.length) {
-    const eligible = clauses.filter((c) => !isQuestion(c) && !otherSale(c.text)).map((c) => c.text).join(' ');
+    const eligible = clauses.filter((c) => !isQuestion(c) && !unreal(c.text) && !otherSale(c.text)).map((c) => c.text).join(' ');
     const intent = misreadIntent(eligible);
-    return intent ? [{ intent, text: eligible }] : [];
+    return intent ? [{ intent, text: eligible, lots: lotsIn(eligible, intent) }] : [];
   }
   const result: Reading[] = [];
   let previous: (typeof said)[number] | undefined;
   for (const next of said) {
-    const terse = (s: typeof next) => s.clause.text.trim().split(/\s+/).length <= 5;
-    const reversal = /\b(?:actually|wait|instead|scratch|changed my mind)\b/.test(next.clause.text);
+    const terse = (s: typeof next) => s.text.trim().split(/\s+/).length <= 5;
+    const reversal = /\b(?:actually|wait|instead|scratch|changed my mind)\b/.test(next.text);
     if (previous?.intent === 'backup' && next.intent === 'claim' && terse(previous) && terse(next) && !reversal) {
       // A terse pair describes one position only when it shares an object.
-      const queued = lotsIn(previous.clause.text, 'backup');
-      const claimed = lotsIn(next.clause.text, 'claim');
+      const queued = previous.lots;
+      const claimed = next.lots;
       if (!queued.length || !claimed.length || claimed.every(lot => queued.includes(lot))) continue;
     }
     // A change of mind explains an explicit reclaim, but reverses a first claim.
-    if (previous?.intent === 'claim' && /\b(?:again|re-?claim)\b/.test(previous.clause.text) && next.clause.text.trim() === 'changed my mind') continue;
-    result.push({ intent: next.intent, text: next.clause.text });
+    if (previous?.intent === 'claim' && /\b(?:again|re-?claim)\b/.test(previous.text) && next.text.trim() === 'changed my mind') continue;
+    result.push(next);
     previous = next;
   }
   return result;
-}
-
-function intentOf(words: string): Intent {
-  const acts = readings(words);
-  return acts.length ? acts[acts.length - 1].intent : null;
 }
 
 /*
@@ -1685,20 +1799,43 @@ function lotsIn(text: string, intent: Intent, maxLot?: number): number[] {
   return lots;
 }
 
+function questionLots(words: string, maxLot?: number): number[] {
+  const lots = clausesOf(frameText(words)).filter(isQuestion).flatMap(c => {
+    const explicit = lotsIn(c.text, null, maxLot);
+    if (explicit.length) return explicit;
+    return (objectSlot(c.text)?.lots ?? []).filter(n => n > 0 && (maxLot === undefined || n <= maxLot));
+  });
+  return [...new Set(lots)];
+}
+
+// Bind locally first. A subjectless follow-up can refer to a prior act. Explicit
+// objects, even out-of-range ones, never borrow a different act's lots.
+function bindActions(words: string, actions: Reading[], maxLot?: number, section = 0) {
+  const local = actions.map(a => a.lots);
+  let inherited: number[] = [];
+  if (!local.some(l => l.length)) {
+    const text = frameText(words);
+    const background = clausesOf(text).filter(c => !isQuestion(c) && !unreal(c.text) && !otherSale(c.text));
+    inherited = background.flatMap(c => lotsIn(c.text, null));
+    if (!inherited.length && /\b(?:claiming|taking) it\b/i.test(text)) {
+      inherited = background.flatMap(c => objectSlot(c.text)?.lots ?? []);
+    }
+    if (!inherited.length) inherited = questionLots(text);
+    if (!inherited.length && section) inherited = [section];
+  }
+  return actions.map((action, i) => {
+    if (local[i].length) inherited = local[i];
+    const owned = inherited.length ? inherited : local.slice(i + 1).find(l => l.length) ?? [];
+    const lots = owned.filter(n => n > 0 && (maxLot === undefined || n <= maxLot));
+    return { ...action, lots };
+  });
+}
+
 /** Lot numbers a buyer names in a comment. */
 export function lotsNamed(body: string, maxLot?: number): number[] {
-  const text = body.replace(/’/g, "'").replace(/\$\s*\d+(?:\.\d+)?/g, (m) => ' '.repeat(m.length));
-  const intent = intentOf(text);
-  if (intent === null) return lotsIn(text, null, maxLot);
-  // A lot only asked about is not claimed beside the lot that is: "Is lot 3 sold? Claim lot 4" is lot 4
-  // alone. When the act names no lot of its own, the lot in the question is the one meant: "Is lot 3
-  // sold? Claim" claims lot 3.
-  let spoken = text;
-  for (const clause of clausesOf(text)) {
-    if (isQuestion(clause) || otherSale(clause.text)) spoken = spoken.slice(0, clause.at) + ' '.repeat(clause.end - clause.at) + spoken.slice(clause.end);
-  }
-  const lots = lotsIn(spoken, intent, maxLot);
-  return lots.length ? lots : lotsIn(text, intent, maxLot);
+  const actions = readings(body);
+  if (!actions.length) return [...new Set([...lotsIn(frameText(body), null, maxLot), ...questionLots(body, maxLot)])];
+  return [...new Set(bindActions(body, actions, maxLot).flatMap(a => a.lots))];
 }
 
 /**
@@ -1708,6 +1845,7 @@ export function lotsNamed(body: string, maxLot?: number): number[] {
  */
 export function withoutReplyName(words: string, known: string[]): string {
   const lower = words.toLowerCase();
+  if (unreal(lower)) return words;
   for (const n of known) {
     const k = n.trim().toLowerCase();
     if (k && lower.startsWith(`${k} `) && words.slice(k.length).trim()) return words.slice(k.length).trim();
@@ -1715,7 +1853,7 @@ export function withoutReplyName(words: string, known: string[]): string {
   const m = words.match(/^((?:[A-Z][A-Za-z'’.-]*\s+){1,2}[A-Z][A-Za-z'’.-]*)\s+(\S[\s\S]*)$/);
   if (!m) return words;
   const [, name, rest] = m;
-  if (/\blot\b/i.test(name) || intentOf(name) !== null || intentOf(rest) === null) return words;
+  if (/\blot\b/i.test(name) || readings(name).length > 0 || readings(rest).length === 0) return words;
   return rest.trim();
 }
 
@@ -1754,7 +1892,7 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
 
   // One event per act per lot, settled lot by lot in arrival order below. The place an event was read in
   // only separates events from the very same comment, which the arrival rule rightly calls one moment.
-  const events: { claim: Claim; act: Act; read: number }[] = [];
+  const events: { claim: Claim; act: Act; recipient?: string; read: number }[] = [];
   const unplaced: ThreadComment[] = [];
   const others = new Map<number, ThreadComment[]>();
   let section = 0;
@@ -1776,34 +1914,22 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
     // after a lot's comment is read as sitting under that lot.
     const here = c.parent !== null ? lotOfComment.get(c.parent) ?? 0 : nested ? 0 : section;
 
-    const words = withoutReplyName(spoken(c.body, names), replyNames);
-    const actions = c.fromSeller ? [] : readings(words);
+    const body = spoken(c.body, names);
+    const words = transferRecipient(body) ? body : withoutReplyName(body, replyNames);
+    const actions = c.fromSeller ? [] : readings(words, here > 0);
     const maxLot = options.maxLot ?? (used.size ? Math.max(...used) : undefined);
-    if (!actions.length) {
-      // Talk and questions wait where the seller can read them. A buyer who names a lot is read under that
-      // lot even standing in the open thread, so "Is lot 3 sold?" waits under lot 3 and claims nothing.
-      const named = c.fromSeller ? [] : lotsNamed(words, maxLot);
-      for (const lot of named.length ? named : here > 0 ? [here] : []) {
-        others.set(lot, [...(others.get(lot) ?? []), c]);
-      }
-      continue;
-    }
+    const questions = c.fromSeller ? [] : questionLots(words, maxLot);
+    const filed = actions.length || c.fromSeller ? questions : lotsNamed(words, maxLot);
+    if (!actions.length && !filed.length && here > 0) filed.push(here);
+    for (const lot of filed) others.set(lot, [...(others.get(lot) ?? []), c]);
+    if (!actions.length) continue;
 
-    let lots = lotsNamed(words, maxLot);
-    if (lots.length === 0 && here > 0) lots = [here];
-    if (lots.length === 0) {
-      unplaced.push(c);
-      continue;
-    }
-    // Explicit acts own their lots. An elliptical follow-up inherits the preceding list.
     const lastAct = new Map<number, Act>();
-    let inherited = lots;
-    for (const { intent, text } of actions) {
-      const named = actions.length > 1 ? lotsIn(text, intent, maxLot) : [];
-      if (named.length) inherited = named;
-      for (const lot of inherited) {
+    for (const { intent, lots, recipient } of bindActions(words, actions, maxLot, here)) {
+      if (!lots.length && !unplaced.includes(c)) unplaced.push(c);
+      for (const lot of lots) {
         // Repeated explanations of one withdrawal must not create an unmatched release.
-        if (lastAct.get(lot) === intent) continue;
+        if (!recipient && lastAct.get(lot) === intent) continue;
         lastAct.set(lot, intent);
         const claim: Claim = {
           commentIndex: c.index,
@@ -1814,7 +1940,7 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
           section: here,
           text: words,
         };
-        events.push({ claim, act: intent, read: events.length });
+        events.push({ claim, act: intent, recipient, read: events.length });
       }
     }
   }
@@ -1856,6 +1982,15 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
         if (held) {
           live.delete(key);
           e.released.push(held);
+          // A transfer assigns the existing place. It cannot create a place for a non-holder.
+          if (event.recipient) {
+            const target = norm(event.recipient);
+            const existing = live.get(target);
+            if (!existing || (existing.kind === 'backup' && held.kind === 'claim') ||
+                (existing.kind === held.kind && arrivedBefore(held, existing) < 0)) {
+              live.set(target, { ...held, author: event.recipient, text: event.claim.text });
+            }
+          }
         } else {
           const c = byIndex.get(event.claim.commentIndex);
           if (c && !unplaced.includes(c)) unplaced.push(c);

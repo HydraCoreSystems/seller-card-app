@@ -173,3 +173,11 @@ describe('closing a sale', () => {
     expect(src).toContain("onPress={sale.closedAt ? save : close}");
   });
 });
+
+it('files a mixed comment under its question lot even when its claimed lot sorts first', () => {
+  const mixed = trackClaims(['Jo West', 'Author', 'Lot 20: chair', '1h', 'Like', 'Reply',
+    'Jo West', 'Author', 'Lot 21: desk', '1h', 'Like', 'Reply',
+    'Ana Reed', 'Claim 20, is 21 still available?', '9m', 'Like', 'Reply'].join('\n'), { sellerName: 'Jo West' });
+  const r = buildRundown({ sale, profile, report: mixed, records: [] });
+  expect(r.questions.map(q => [q.author, q.lot])).toEqual([['Ana Reed', 21]]);
+});

@@ -178,7 +178,9 @@ function openQuestions(report: ClaimReport, lots: RundownLot[]): OpenQuestion[] 
   for (const l of report.lots) {
     for (const c of [...l.queue, ...l.released]) if (!lotOf.has(c.commentIndex)) lotOf.set(c.commentIndex, l.lot);
     for (const o of l.others) {
-      if (!lotOf.has(o.index)) lotOf.set(o.index, l.lot);
+      // A mixed comment may claim one lot and ask about another. The question
+      // belongs to the lot where the reader filed it, irrespective of sort order.
+      if (!lotOf.has(o.index) || o.body.includes('?')) lotOf.set(o.index, l.lot);
       const sold = lots.find((x) => x.number === l.lot);
       if (!o.fromSeller && sold && !sold.winner) unsoldTalk.add(o.index);
     }
