@@ -547,7 +547,7 @@ function stripCourtesy(text: string): string {
 
 /** Words that name a time, so a preposition in front of one is never a destination. */
 const TIME_OBJECT =
-  /^(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?$|^(?:today|tomorrow|tonight|noon|midnight|weekend|week|month|year|morning|afternoon|evening|night|hour|minute|first|january|february|march|april|may|june|july|august|september|october|november|december|\d)/;
+  /^(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?$|^(?:today|tomorrow|tonight|noon|midnight|weekend|week|month|year|lunch|dinner|breakfast|supper|schedule|payday|christmas|thanksgiving|easter|school|church|bedtime|vacation|holiday|meeting|morning|afternoon|evening|night|hour|minute|first|january|february|march|april|may|june|july|august|september|october|november|december|\d)/;
 /** This sale and the speaker's own place in it, never an external venue or another object. */
 const SELF_SLOT =
   /\b(?:from|off|on|for|of|in)\s+(?:my|our|the|this)\s+(?:order|claim|spot|sale|lot|item|line|queue|list)\b/g;
@@ -823,6 +823,17 @@ function passes(text: string): LetGo {
  */
 function handsAway(text: string): LetGo {
   let out: LetGo = null;
+  // The named lot going to the queue is the act whatever verb carries it, in either word order: "sell lot 3 to
+  // the next buyer", "lot 3 can go to the next person", "route lot 3 to someone else". A delivery verb in
+  // front ("ship lot 3 to someone") or a carrier or a role as the recipient is a parcel, never the queue.
+  for (const m of text.matchAll(/\b(?:lots?\s*#?\s*\d+|#\s*\d+)\s+(?:(?!to\b)[a-z']+\s+){0,3}?(?=to\s+(?:the\s+)?(?:next|someone|somebody|anyone|anybody|whoever|another|other|first)\b)/g)) {
+    const head = before(text, m);
+    const rest = after(text, m);
+    if (/\b(?:ship|shipping|shipped|mail|mailing|mailed|deliver|delivering|delivered|bring|bringing|brought|carry|carrying|drive|driving|courier|post|posting)\s*$/.test(head)) continue;
+    if (LOGISTICS_TO.test(rest) || /\bto\s+(?:me|us)\b/.test(rest)) continue;
+    if (/\b(?:i|we)\s+(?:will|'ll|am going to|want to|plan to)\s+(?:\w+\s+)?$/.test(head) && /\b(?:claim|take|buy|get)\s+$/.test(head)) continue;
+    out = stronger(out, 'release');
+  }
   for (const m of text.matchAll(/\b(?:give|giving|gave|hand|handing|transfer(?:ring)?|surrender(?:ing)?|relinquish(?:ing)?|offer(?:ing|ed)?|send(?:ing)?|yield(?:ing)?|cede|ceding|forward(?:ing)?|gift(?:ing)?)\b/g)) {
     if (negatedAt(text, m.index)) continue;
     const rest = after(text, m);
@@ -941,10 +952,61 @@ function boundTakeBack(text: string, m: RegExpExecArray): ReleaseKind {
 /** Out of the sale itself: the purchase, the deal, the order, this sale. */
 const OF_THE_SALE = /^of\s+(?:(?:the|this|that|my|our)\s+(?:purchase|deal|order|sale|auction|buy|transaction|claim|spot|line|list|queue)|buying|purchasing|getting|taking)\b/;
 
+
+/** A negation or inability said in any ordinary form, with its helper words. */
+const NEGATION =
+  "(?:(?:can(?:'t|not)|can not|cant|won't|wont|will not|will no longer|can no longer|couldn't|could not|unable to|no longer|not going to|not gonna|am not|'m not|im not|i am not|do not want to|don't want to|dont want to|am not able to|'m not able to)(?:\\s+be)?(?:\\s+(?:able|going|planning|gonna))?(?:\\s+to)?)";
+/** What is not being done: acquiring, keeping or completing, in any inflection. */
+const ACQUIRE_VERB =
+  '(?:taking|take|buying|buy|purchasing|purchase|having|have|getting|get|affording|afford|keeping|keep|doing|do|making|make|go(?:ing)? through with|follow(?:ing)? through (?:on|with)|stick(?:ing)? with|proceed(?:ing)? with|commit(?:ting)? to|completing|complete|finali[sz]ing|finali[sz]e|paying for|pay for)';
+/** The object slot: the lot, this one, it, or the speaker's own claim, spot or place. */
+const ACQUIRE_OBJECT =
+  '(?:this(?:\\s+one)?|it|that|these|lot\\s*#?\\s*\\d+|#\\s*\\d+|the\\s+lot|my\\s+(?:claim|spot|bid|dibs|place|position|order|purchase)(?:\\s+(?:on|for)\\s+(?:lot\\s*#?\\s*\\d+|#\\s*\\d+|this|it|that))?)';
+const NEGATED_ACQUISITION = new RegExp('\\b' + NEGATION + '\\s+' + ACQUIRE_VERB + '\\s+' + ACQUIRE_OBJECT + '\\b', 'g');
+const NEGATED_FIT =
+  /\b(?:this(?:\s+one)?|it|that|lot\s*#?\s*\d+|#\s*\d+)\s+(?:will not|won't|wont|does not|doesn't|doesnt|did not|didn't|is not going to|isn't going to|can't|cannot|will no longer|no longer)\s+(?:work|fit|suit|be\s+(?:a\s+|the\s+)?(?:fit|good|right|possible|doable|an option))(?:\s+for me|\s+me)?\b/g;
+/** Only a close, a reason or a change of mind may follow a negated acquisition; anything else places it. */
+const acquisitionTail = (raw: string): boolean => {
+  const tail = stripCourtesy(raw)
+    .trim()
+    .replace(/^(?:on|for|of|with)\s+(?:lots?\s*#?\s*\d+|#\s*\d+|this|it|that|the\s+lot)\b\s*/, '');
+  return tail === '' || /^(?:right now|at the moment|at this time|today|this week|after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
+};
+
+/** The sale itself as an object: the lot, this one, it, the round, or the speaker's own claim. */
+const SALE_OBJECT =
+  '(?:this(?:\\s+one)?|it|that(?:\\s+one)?|lot\\s*#?\\s*\\d+|#\\s*\\d+|the\\s+(?:sale|round|one|auction|deal|purchase)|my\\s+(?:claim|spot|bid|dibs|place|position|turn))';
+/**
+ * Leaving by a particle, bound to the sale: "bow out of lot 3", "sit this one out", "sit out lot 3", "pull me out
+ * of this", "step back from lot 3". The particle and its object carry the act, whichever verb brings them.
+ * Nothing that places it elsewhere may follow: "sit out on the porch" and "step back from the counter" are talk.
+ */
+const LEAVE_BY_PARTICLE = new RegExp(
+  '\\b(?:bow(?:ing|ed|s)?|sit(?:ting)?|sat|opt(?:ing|ed)?|pull(?:ing|ed|s)?|drop(?:ping|ped|s)?|step(?:ping|ped|s)?|back(?:ing|ed|s)?|stand(?:ing)?|check(?:ing|ed)?|tap(?:ping|ped)?|duck(?:ing|ed)?|fall(?:ing)?)' +
+    '\\s+(?:me\\s+|' + SALE_OBJECT + '\\s+)?(?:out|aside|away|down|off|back)(?:\\s+(?:of|from|on))?(?:\\s+(' + SALE_OBJECT + '))?\\b',
+  'g',
+);
+const leavesByParticle = (text: string, m: RegExpExecArray): boolean => {
+  const lead = m[0];
+  const rest = stripCourtesy(after(text, m)).trim();
+  const objectBefore = new RegExp('^[a-z]+\\s+(?:me\\s+)?' + SALE_OBJECT + '\\s+(?:out|aside|away|down|off)\\b').test(lead);
+  const objectAfter = m[1] !== undefined;
+  const bareVerb = /^(?:bow|bowing|bowed|opt|opting|opted)\s+(?:me\s+)?out\b/.test(lead) || /^(?:sit|sitting|sat)\s+out\b/.test(lead);
+  if (!objectBefore && !objectAfter && !bareVerb) {
+    // "step aside" style particles carry the act only when the lot or the sale is the object.
+    return false;
+  }
+  // A drop or a pull of a thing out is packing or pulling: those verbs need the sale object around the particle.
+  if (/^(?:drop|pull|check|tap|duck|fall|stand)/.test(lead) && !(objectBefore || objectAfter)) return false;
+  return rest === '' || /^(?:after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i|for now|this time|today|on this one|of this)\b/.test(rest) || (objectAfter && /^(?:lots?\s*#?\s*\d|#\s*\d)/.test(rest));
+};
+/** Reversing what the speaker holds in the sale: "undo my claim", "reverse my spot", "rescind my bid". */
+const REVERSE_OWN = /\b(?:undo(?:ing)?|reverse|reversing|revoke|revoking|rescind(?:ing)?|annul(?:ling)?|void(?:ing)?)\s+(?:my|our|the|this|that)\s+(?:claim|spot|name|bid|dibs|place|position|reservation)\b/;
+
 function letsGo(text: string): ReleaseKind {
   const bound = strongestRelease(
     releaseKinds(text, /\b(?:withdraw(?:ing|n|s)?|withdrew)\b/g, (m) => boundTakeBack(text, m)),
-    releaseKinds(text, /\b(?:drop|dropping|remove|removing|take back|taking back|retract(?:ing)?)\b/g, (m) => {
+    releaseKinds(text, /\b(?:drop|dropped|dropping|remove|removed|removing|take back|taking back|retract(?:ing)?)\b/g, (m) => {
       const rest = after(text, m);
       // A pronoun object is read by its slots, and a named claim, spot or lot is always strong.
       const pronoun = rest.match(/^\s+(?:this one|it|this|that|them)\b(.*)$/);
@@ -996,15 +1058,13 @@ function letsGo(text: string): ReleaseKind {
     lands(text, /\b(?:(?:remove|take|drop|delete|pull|cut|strike|scratch|cancel|erase|release|withdraw|cross)\s+(?:me|my\s+(?:name|claim|spot|bid|dibs|place))(?:\s+(?:out|off|back|from|down))?|(?!(?:keep|let|leave|invite|help|ask|call|text|email|message|tell|show|bring|send|put|have|see|want|need)\b)[a-z]+\s+(?:me|my\s+(?:name|claim|spot|bid|dibs|place))\s+(?:out|off))\b/g, (m) =>  !/^\s+(?:out\s+)?(?:to|for|with|home|along)\b/.test(after(text, m)) && !/\b(?:from|off)\s+(?:the\s+|your\s+|my\s+)?(?:mailing|email|e-mail|text|newsletter|sms|distribution|group|chat|texting|notification)/.test(m[0] + after(text, m))) ||
     /\b(?:i|we)\s+(?:want|wanna|need|have|got|'d like|would like)\s+(?:to\s+)?out\b/.test(text) ||
     /\bstep(?:ping|ped)?\s+aside\b|\bstand(?:ing)?\s+aside\b/.test(text) ||
-    // A negated acquisition of the lot, with nothing placing it: "I cannot buy this after all", "not for me".
-    lands(text, /\b(?:can(?:'t|not)|can not|cant|won't|wont|will not|am not able to|'m not able to|unable to|no longer|not going to|couldn't|could not|won't be able to|will not be able to)\s+(?:be able to\s+)?(?:take|buy|have|get|afford|keep|do|make)\s+(?:this(?:\s+one)?|it|that|lot\s*#?\s*\d+|the\s+lot)\b/g, (m) => {
-      const tail = stripCourtesy(after(text, m)).trim();
-      return tail === '' || /^(?:after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
-    }) ||
-    lands(text, /\bnot for me\b/g, (m) => {
-      const tail = stripCourtesy(after(text, m)).trim();
-      return tail === '' || /^(?:after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
-    }) ||
+    // A negated acquisition of the lot, bound by its slots: a first person or the lot as subject, a negation
+    // or inability in any ordinary form, an acquisition, keeping or completing predicate in any inflection,
+    // and the lot, this one, or the speaker's own claim as its object. Nothing may place it elsewhere.
+    lands(text, NEGATED_ACQUISITION, (m) => acquisitionTail(after(text, m))) ||
+    // A negated fit: "this one will not work for me", "lot 3 does not suit me anymore".
+    lands(text, NEGATED_FIT, (m) => acquisitionTail(after(text, m))) ||
+    lands(text, /\bnot for me\b/g, (m) => acquisitionTail(after(text, m))) ||
     /\b(?:give|hand|send|put|set)\s+(?:this one|it|this|that|lot\s*#?\s*\d+|#\s*\d+)\s+back\b/.test(text) ||
     /\bup for grabs\b/.test(text) ||
     /\b(?:someone|somebody|anyone|anybody|whoever|the next (?:person|buyer|one))(?:\s+else)?\s+(?:can|could|may|should|is welcome to|are welcome to)\s+have\s+(?:it|this|that|lot|#|\d)/.test(text) ||
@@ -1016,6 +1076,8 @@ function letsGo(text: string): ReleaseKind {
       /^\s*(?:please|sorry)?\s*$/.test(after(text, m)) ||
       /^\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|(?:the|your|this|that|my|our)\s+(?:lot|line|queue|list|sale|order))\b/.test(after(text, m)),
     ) ||
+    lands(text, LEAVE_BY_PARTICLE, (m) => leavesByParticle(text, m)) ||
+    REVERSE_OWN.test(text) ||
     // Scratching, deleting or voiding what is mine in the sale lets go of it.
     lands(text, /\b(?:scratch|delete|erase|strike|void|nix|ditch|kill)\s+(?:my|our|the|this|that)\s+(?:claim|spot|order|purchase|name|bid|dibs|lot)\b/g)
   );
@@ -1089,7 +1151,41 @@ function followsQueueWord(raw: string): QueueFollow {
   return QUEUE_THING.test(t) || /^\d/.test(t) ? 0 : 2;
 }
 
+
+/**
+ * The placement constituent: a relation word and a person, "behind Bo", "after Bo", "follow Bo". Whatever
+ * stands in front of it carries the act so long as it is only the speaker, a placement verb, a wish, a courtesy
+ * or an adverb, and whatever follows it is a lot, a courtesy or nothing. A thing, a time or an unknown
+ * sentence in front or behind makes it talk.
+ */
+const FRAME_WORDS = new Set([
+  'ok', 'okay', 'so', 'and', 'then', 'sorry', 'please', 'yes', 'yep', 'hi', 'hello', 'also', 'actually', 'just', 'right', 'directly', 'immediately', 'still', 'fine', 'sure', 'happy', 'glad', 'willing',
+  'i', "i'll", 'ill', "i'd", 'we', 'me', 'my', 'name', 'will', 'would', 'can', 'could', 'shall', 'should', 'gonna', 'going', 'to', 'like', 'want', 'wanna', 'need', 'am', "i'm", 'im', 'be', 'being', 'go', 'get', 'stay',
+  'put', 'add', 'place', 'list', 'sign', 'slot', 'pencil', 'write', 'mark', 'note', 'enter', 'log', 'register', 'count', 'keep', 'down', 'up', 'in', 'on', 'as', 'take', 'have', 'a', 'an', 'the', 'one', 'wait', 'waiting', 'for', 'at',
+]);
+const frameHead = (head: string): boolean => {
+  const words = head.toLowerCase().split(/[^a-z']+/).filter(Boolean);
+  return words.every((w) => FRAME_WORDS.has(w) || /^[a-z]{3,}ly$/.test(w));
+};
+const NOT_A_PERSON = /^(?:me|you|us|him|her|them|it|that|this|everyone|everybody|anyone|anybody|someone|somebody|nobody|schedule|time|then|now|today|tomorrow|tonight|yesterday|dinner|lunch|work|home|noon|night|morning|break)$/;
+function queuesBehindPerson(text: string): boolean {
+  for (const m of text.matchAll(/\b(?:behind|after|following|follow(?:s|ed|ing)?)\s+(?!(?:the|a|an|my|your|his|her|their|our|that|this)\b)([a-z][a-z']*)\b/g)) {
+    const word = m[1];
+    if (NOT_A_PERSON.test(word) || TIME_OBJECT.test(word)) continue;
+    if (!frameHead(before(text, m))) continue;
+    if (negatedAt(text, m.index)) continue;
+    if (followsQueueWord(after(text, m)) === 1) return true;
+  }
+  // A spot, place or position in the line or queue, asked for or taken, with only a frame in front of it.
+  for (const m of text.matchAll(/\b(?:(?:a|an|the|one|my)\s+)?(?:spot|place|position|slot|space)\s+(?:in|on)\s+(?:the\s+|that\s+|this\s+)?(?:line|queue|waitlist|wait list|waiting list)\b/g)) {
+    if (!frameHead(before(text, m))) continue;
+    if (followsQueueWord(after(text, m)) === 1) return true;
+  }
+  return false;
+}
+
 function asksBackup(text: string): boolean {
+  if (queuesBehindPerson(text)) return true;
   // "Second please" and "put me second for lot 3" queue behind the winner. A second bowl does not.
   const second = lands(text, /\b(?:second|2nd|number\s+(?:two|2)|third|3rd|fourth|4th|alternate|stand ?by|runner[- ]?up|waitlist(?:ed)?|wait list(?:ed)?|waiting list)\b/g, (m) => {
     const rest = after(text, m);
@@ -1150,6 +1246,31 @@ function asksBackup(text: string): boolean {
   });
 }
 
+/**
+ * A named lot binds which lot, never which sale. One gate for every release path: when the verb that lets go
+ * is said about another sale, another seller, a platform, or by a third party, the lot named is that other
+ * sale's, and nothing here is taken back. The venue is read structurally, a determiner that makes it someone
+ * else's or a venue word after on, with or in, never from a brand roster alone. A reason after "because" or
+ * "so" is another clause and never counts.
+ */
+const RELEASE_VERB_ANY =
+  /\b(?:un ?claim(?:ed|ing|s)?|releas(?:e|ed|es|ing)|cancel(?:led|ed|ing|ling|s)?|dropp?(?:ed|ing|s)?|gave up|give up|gives up|giving up|backed? out|backing out|withdr(?:ew|aw|awn|awing|aws)|remov(?:e|ed|es|ing)|undo|undid|undone|returned?|returning|quit|quitting|pull(?:ed|ing|s)?\s+out|bail(?:ed|ing)?|scratch(?:ed|ing)?|abandon(?:ed|ing)?|forfeit(?:ed|ing)?|bow(?:ed|ing)?\s+out)\b/g;
+const OTHER_VENUE =
+  /\b(?:in|on|with|at|from|through|via|to)\s+(?:another|a\s+different|a\s+separate|a\s+second|other|different|their|his|her|someone\s+else'?s|somebody\s+else'?s|that\s+other|the\s+other|an\s+other)\b|\b(?:in|on|with|at|from|through|via)\s+(?:ebay|etsy|poshmark|mercari|whatnot|vinted|depop|tiktok(?:\s+shop)?|instagram|offerup|craigslist|amazon|temu|shein|walmart|target|costco|shopify|grailed|therealreal|reverb|marketplace|facebook\s+marketplace)\b|\bon\s+(?!(?:this|that|it|the|my|me|our|lot|top|second|purpose|accident|time|here|there|a|an|your|his|her|their|one|for|behalf|reflection|further|hold|reconsideration|my own|second thought|account|day|date|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|#|\d)[a-z]{3,}/;
+const THIRD_PARTY_SUBJECT =
+  /\b(?:my|the|their|his|her|that|another|other|a\s+different)\s+(?:[a-z]+\s+){0,2}?(?:sellers?|vendors?|shops?|stores?|merchants?|suppliers?|platforms?|sites?|apps?)\s*(?:[a-z]+\s*)?$/;
+function otherSale(text: string): boolean {
+  if (!/\b(?:lots?\s*#?\s*\d|#\s*\d)/.test(text)) return false;
+  for (const m of text.matchAll(RELEASE_VERB_ANY)) {
+    if (THIRD_PARTY_SUBJECT.test(before(text, m))) return true;
+    const rest = stripCourtesy(after(text, m)).split(/\b(?:because|since|due to|so|but|cause|cuz)\b/)[0];
+    // An order named by its lot, "cancel my order for lot 3 from the other shop", is this sale's lot taken back.
+    if (/^\s*(?:my|our|the|this)\s+(?:order|purchase)\s+(?:for|on|of)\s+(?:lots?\s*#?\s*\d|#\s*\d)/.test(rest)) continue;
+    if (OTHER_VENUE.test(rest)) return true;
+  }
+  return false;
+}
+
 /** Every act one clause performs, with the words that only look like acts already set aside. */
 interface ClauseActs {
   acts: Set<Act>;
@@ -1183,8 +1304,9 @@ function actsOf(text: string): ClauseActs {
     // "Do not want this one" takes a claim back. "Do not want to miss it" is a buyer hurrying to claim.
     /\b(?:don't|dont|do not|no longer)\s+want\s+(?:it|this|that|them|these|those|any|the\s+(?:lot|item|plant|one)|lot|#|\d|anymore)\b/.test(text) ||
     /\b(?:don't|dont|do not)\s+want\s*$/.test(text.trim());
-  const releases = strongRelease || bound !== null;
-  const letGo = stronger(passes(text), handsAway(text));
+  const elsewhere = otherSale(text);
+  const releases = !elsewhere && (strongRelease || bound !== null);
+  const letGo = elsewhere ? null : stronger(passes(text), handsAway(text));
 
   queueRead.weak = false;
   if (asksBackup(text) || asksNext(text)) acts.add('backup');
