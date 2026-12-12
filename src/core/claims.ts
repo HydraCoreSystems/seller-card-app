@@ -427,7 +427,11 @@ function clausesOf(words: string): Clause[] {
   let at = 0;
   for (const m of text.matchAll(/[.!?;,:]+|\n+|\s+\bbut\b\s+|\s+[-–—]\s+/gi)) {
     // A comma continuing a numeric list belongs to that object, not a new act.
-    if (m[0] === ',' && /\d$/.test(text.slice(at, m.index)) && listRest(text, m.index).lots.length) continue;
+    if (m[0] === ',' && /\d$/.test(text.slice(at, m.index))) {
+      // "next on 8, 9 for me" changes acts at the comma. "next on 8, 9" continues the list.
+      const request = /^(?:\s*)(?:lots?\s*)?#?\d+\s+(?:(?:for|to) )?me\b/i.test(text.slice(m.index + 1));
+      if (!request && listRest(text, m.index).lots.length) continue;
+    }
     out.push({ text: text.slice(at, m.index).toLowerCase(), asked: m[0].includes('?'), at, end: m.index });
     at = m.index + m[0].length;
   }
@@ -1319,7 +1323,7 @@ const NOT_A_PLACE_WORD =
 const venueInPiece = (piece: string): boolean => {
   if (OTHER_VENUE_DET.test(piece) || VENUE_BRAND.test(piece)) return true;
   if (VENUE_PHRASE.test(piece)) return true;
-  for (const [, prep, word] of piece.matchAll(VENUE_NAME)) {
+  for (const [, prep, word] of piece.replace(/\bfalls? through\b/g, ' ').matchAll(VENUE_NAME)) {
     if (NOT_A_VENUE_NAME.test(word) || LOCAL_OBJECT.test(word) || TIME_OBJECT.exec(word)?.[0] === word || QUEUE_THING.test(word)) continue;
     if (!/^(on|through|via)$/.test(prep) && (word.length < 5 || NOT_A_PLACE_WORD.test(word))) continue;
     return true;
@@ -1362,7 +1366,8 @@ interface ClauseActs {
 }
 
 // Acquisition verbs govern both explicit lot references and bare numbers at the verb.
-const CLAIM_VERB = String.raw`(?:want(?:ed)?|wanna|need(?:ed)?|would like|'d like|will take|'ll take|take|taking)`;
+const QUICK_BUY = String.raw`(?:grab(?:bing)?|snag(?:ging)?)`;
+const CLAIM_VERB = String.raw`(?:${QUICK_BUY}|want(?:ed)?|wanna|need(?:ed)?|would like|'d like|will take|'ll take|take|taking)`;
 const ACQUISITION = new RegExp(String.raw`\b(?:(?:i|we)\s+)?${CLAIM_VERB}\s+(?:lots?\s*#?\s*\d+|#\s*\d+|\d+)\b`, 'g');
 // A lot list at the opening can itself be the object requested for the speaker.
 const FOR_SELF = /^(?:lots?\s*#?|#)\s*\d+(?:\s*(?:and|plus|&|\+)\s*(?:lots?\s*#?|#)?\s*\d+)*\s+for (?:me|us)(?: please| thanks)?$/;
@@ -1417,7 +1422,7 @@ function actsOf(text: string): ClauseActs {
     FOR_SELF.test(text) ||
     lands(text, ACQUISITION, (m) =>
       !countedAfter(after(text, m), true) &&
-      !/^\s*(?:to|if|when|whenever|before|by|shipped|delivered|sent|mailed|packed|held|set|set aside|bundled|combined|with (?:lot|#|the other)|and\s+(?:lots?|#)\b.*\b(?:shipped|together))\b/.test(after(text, m)) && !/\b(?:you|they|he|she|if|when|whenever|who|that|and)\s+(?:(?:can|could|may|might|should|will|would|must|do|does)\s+)?$/.test(before(text, m)) && !/\b(?:don't|dont|do not|didn't|did not|never|not|no longer|wouldn't|won't)\s+$/.test(before(text, m))) ||
+      !/^\s*(?:to|if|when|whenever|before(?! (?:anyone|someone|somebody|anybody|they|he|she|you)\b)|by|shipped|delivered|sent|mailed|packed|held|set|set aside|bundled|combined|with (?:lot|#|the other)|and\s+(?:lots?|#)\b.*\b(?:shipped|together))\b/.test(after(text, m)) && !/\b(?:you|they|he|she|if|when|whenever|who|that|and)\s+(?:(?:can|could|may|might|should|will|would|must|do|does)\s+)?$/.test(before(text, m)) && !/\b(?:don't|dont|do not|didn't|did not|never|not|no longer|wouldn't|won't)\s+$/.test(before(text, m))) ||
     lands(text, /\bback\s+in\s+(?:(?:for|on)\s+)?(?:lots?\s*#?\s*\d+|#\s*\d+|this|it|that)\b/g) ||
     lands(text, /\b(?:i'?ll take|i will take|take it|want it)\b/g, (m) => !/\b(?:you|they|he|she)\s+$/.test(before(text, m)));
   if (claims) acts.add('claim');
@@ -1495,7 +1500,9 @@ function misreadIntent(words: string): Intent {
   if (tokens.length === 0 || tokens.length > 5) return null;
   for (const t of tokens) {
     const bare = t.replace(/^[^\w$|!]+|[^\w$|!]+$/g, '');
-    if (bare.length < 4) continue;
+    // OCR is only a fallback for a damaged token. Never revive a literal
+    // action that the grammar rejected (for example, a backup generator).
+    if (bare.length < 4 || /^(?:claim(?:ed)?|sold|mine|dibs|next|backup)$/i.test(bare)) continue;
     const hit = FOLDED_INTENT[ocrFold(bare)];
     // OCR recovery cannot override an explicit negation.
     if (hit && !negatedAt(words, words.indexOf(t))) return hit;
@@ -1507,7 +1514,7 @@ function misreadIntent(words: string): Intent {
 const SMALL = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const TENS = 'zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const NUMBER_WORD = new RegExp(String.raw`\b(lots?\s+)(?:(${TENS.slice(2).join('|')})(?:[ -](${SMALL.slice(1,10).join('|')}))?|(${SMALL.join('|')}))\b`, 'gi');
-const ACTION_HEAD = String.raw`(?:claim(?:ing)?|sold|mine|dibs|take|buy|backup|back up|next|alternate|second|nil|waiting list|release|cancel|withdraw|drop|scratch|pass|let|give up|remove me from|queue me|put me|keep me|wait in line)`;
+const ACTION_HEAD = String.raw`(?:${QUICK_BUY}|claim(?:ing)?|sold|mine|dibs|take|buy|backup|back up|next|alternate|second|nil|waiting list|release|cancel|withdraw|drop|scratch|pass|let|give up|remove me from|queue me|put me|keep me|wait in line)`;
 const NEXT_FRAME = new RegExp(String.raw`(?:\s+(?:and|then)\s+|\s*[/|]\s*|(?<=\d)\s+(?=${ACTION_HEAD}\s+(?:(?:on|for) )?(?:lots? )?#?\d))(?=(?:(?:please|i|will|i'll|also|then|just)\s+)*${ACTION_HEAD}\b)`, 'gi');
 
 function frameText(raw: string): string {
@@ -1519,15 +1526,36 @@ function frameText(raw: string): string {
     .replace(/\b(?:c+l+a+i+m+|s+o+l+d+|m+i+n+e+)\b/gi, word => word.replace(/(.)\1+/gi, '$1'))
     .replace(/\b(claim|mine|sold|backup|next)!+\s*(?=(?:lots?\s*)?#?\d)/gi, '$1 ')
     .replace(/!+\s*(?=[🙋✋🖐])/gu, ' ')
+    .replace(/(\d)\s+(?=not\s+(?:lots?\s*)?#?\d)/gi, '$1; ')
     .replace(NEXT_FRAME, '; ');
 }
 
-// A reported, hypothetical or almost-performed act cannot change ownership, even via OCR.
+// Inspect the subject and mood immediately before the action. An implied buyer
+// ("claim 8") and a present first-person action can perform it. A modal suggestion,
+// quoted action or another person's acquisition cannot, even through OCR fallback.
+const PERFORMANCE = new RegExp(String.raw`\b(?:claim(?:ed|ing|s)?|re-?claim|sold|buy(?:ing)?|take|taking|${QUICK_BUY}|releas\w*|back ?up|cancel\w*|mine|dibs|next|second|alternate|standby|nil|queue)\b`);
+const SUGGESTION = /\b(?:could|should|would|might|ought to)(?: have| be| really| just| also| probably| totally| please| definitely)*$/;
+const OTHER_ACTOR = /(?:^|\s)(?:(?:some|any)(?:one|body)(?: else)?|whoever|they|she|he|you|(?:my|our|your|his|her|their|the)(?: [a-z'-]+){1,3})(?: (?:can|will|did|has|is|please|just|already|also|wants? to|plans? to|is going to|needs? to))*$/;
 function unreal(raw: string): boolean {
   const text = raw.trim();
-  return /\b(?:wish(?:ed)?|almost|nearly|would have|could have|should have|last (?:sale|auction|time|week|month|year))\b.*\b(?:claim\w*|sold|buy|take|releas\w*|backup|cancel\w*|mine|dibs|next)\b/.test(text) ||
-    /^(?:(?:someone|somebody)(?: else)?|they|she|he|you|i could|i would)(?! take (?:the |a )?(?:second|next|backup))\s+(?:please\s+)?(?:claim\w*|buy|take|release|cancel|backup|call dibs)\b/.test(text) ||
-    /\b(?:claimed|bought|sold|released|cancelled)\b.*\b(?:last|previous|prior) (?:sale|auction|time|week|month|year)\b/.test(text);
+  const act = PERFORMANCE.exec(text);
+  if (!act) return false;
+  const prefix = text.slice(0, act.index).trim();
+  if (/\b(?:wish(?:ed)?|almost|nearly|if only|last (?:sale|auction|time|week|month|year))\b/.test(prefix)) return true;
+  if (/\b(?:claimed|bought|sold|released|cancelled)\b.*\b(?:last|previous|prior) (?:sale|auction|time|week|month|year)\b/.test(text)) return true;
+  // A queue condition or handoff describes another participant as part of the buyer's act.
+  if (/^(?:if|when|once|unless)\b/.test(text) || /^(?:let|give|pass|hand|transfer)\b/.test(opening(text))) return false;
+  if (/^take (?:the |a )?(?:second|next|backup)\b/.test(text.slice(act.index))) return false;
+  if (SUGGESTION.test(prefix)) return true;
+  if (position(prefix + ' ' + act[0])) return false;
+  // A past-tense acquisition with an expressed subject reports someone else's
+  // place unless the speaker is that subject. Bare "claimed" is sale shorthand.
+  if (/^(?:claimed|claims)$/.test(act[0]) && prefix &&
+      !/\b(?:i|we|i've|we've)(?: (?:have|already|just|also|actually))*$/.test(prefix) &&
+      !/^(?:just|already|please|also|actually|yes|ok|okay|(?:lot )?#?\d+)$/.test(prefix)) return true;
+  if (/\b(?:congrats|congratulations|congratulate|whoever|who)\b/.test(prefix) && /^claim/.test(act[0])) return true;
+  // "my claim" and "the next buyer" can be objects of a removal or transfer.
+  return /^(?:claim|buy|tak|grab|snag|releas|cancel)/.test(act[0]) && OTHER_ACTOR.test(prefix);
 }
 
 // Replace the governed object with a marker so every frame has the same list and unit rules.
@@ -1535,7 +1563,7 @@ function objectSlot(text: string) {
   const match = /(?:\b(?:lots?|items?|number)\s*#?\s*|#\s*|(?<![\w.$]))(\d{1,3})(?![\w%]|\.\d)/.exec(text);
   if (!match) return null;
   const end = match.index + match[0].length;
-  if (countedAfter(text.slice(end), true) && !/^\s+falls through\b/.test(text.slice(end))) return null;
+  if (countedAfter(text.slice(end), true) && !/^\s+(?:falls through|opens|becomes available)\b/.test(text.slice(end))) return null;
   const rest = listRest(text, end);
   return {
     shape: text.slice(0, match.index) + '@' + text.slice(rest.end),
@@ -1545,34 +1573,90 @@ function objectSlot(text: string) {
 
 // Complete first-person requests can omit their object only under a seller's lot.
 const HAND = /(?:🙋|✋|🖐|👋)(?:[🏻-🏿])?(?:\u200d[♀♂])?\ufe0f?/gu;
-const SELF_REQUEST = /^(?:me(?: for| on)?|yes(?: please)?|please|pls|plz|bin|buy it now|count me in(?: for| on)?|i(?: will|'ll) buy|i am not passing on)$/;
-const QUEUE_FRAME = /^(?:(?:please |just |i will be |i am |put me |keep me |add me )*(?:nil|next(?: in line)?|in line|alternate|second|back ?up|waiting list|waitlist|standby|queue me)(?: (?:on|for|behind whoever got))? @|if @ falls through i am (?:next|backup))$/;
-const RELEASE_FRAME = /^(?:(?:i |i am )?(?:let(?:ting)? @ go|giv(?:e|ing) up @|(?:scratch|withdraw|release|cancel|drop) @(?: from my (?:tab|box))?|remove me from (?:(?:backup|the queue|the list) (?:on|for))?\s*@|(?:can't|cannot|can no longer|won't) (?:take|buy|keep|use) @))$/;
+// A request may carry an article, a preposition and courtesies independently of its object.
+const SELF_HEAD = /^(?:me|yes|please|pls|plz|bin|buy it now|count me in|i(?: will|'ll) buy|(?:i am )?not passing)$/;
+const COURTESY = String.raw`(?:please|pls|plz|ty|thanks|thank you|thank u|thx|kindly)`;
+const LEADING_THANKS = new RegExp(String.raw`^(?:${COURTESY}|sorry)(?: and)?\s+`);
+const TRAILING_THANKS = new RegExp(String.raw`\s+(?:and )?${COURTESY}$`);
+
+function requestCore(shape: string): string {
+  let core = shape.replace(HAND, ' me ').replace(/\s+/g, ' ').trim().replace(/\bme me\b/g, 'me');
+  // A single name may follow a courtesy, but never consume a grammatical connector.
+  core = core.replace(/\b(please|pls|thanks) (?!and|on|for|me|now|in|up|not)[a-z]+$/, '$1');
+  for (;;) {
+    const next = core.replace(LEADING_THANKS, '').replace(TRAILING_THANKS, '');
+    if (core === next) return core;
+    core = next;
+  }
+}
+
+function selfHead(head: string): boolean {
+  return SELF_HEAD.test(requestCore(head.replace(/ (?:on|for)$/, '')));
+}
+
+// A position can follow a placement verb or stand alone. The relation to the
+// current holder is itself a position, with or without an explicit queue verb.
+const PLACEMENT = /^(?:(?:just|please|also|i am|i'm|i will be|i'll be|(?:put|keep|add|place|list|count) me(?: down)?(?: as)?) )+/;
+const POSITION_HEAD = /^(?:nil|next|second|2nd|third|alternate|back ?up|waiting list|wait ?list|stand ?by|queue me|in (?:the )?line)(?: in (?:the )?line| up)?$/;
+const HOLDER_RELATION = /^(?:(?:queue me|next|second|in line) )?(?:behind|after|following) (?:whoever|the (?:person|buyer) who) (?:got|gets|claimed|claims|has|takes)$/;
+function position(head: string): boolean {
+  const rank = requestCore(head.replace(/ (?:on|for)$/, '')).replace(PLACEMENT, '');
+  return POSITION_HEAD.test(rank) || HOLDER_RELATION.test(rank);
+}
+
+// A condition supplies a queue object only if it describes a place coming free.
+const OPEN_SPOT = /^(?:if|when|once|in case) (?:(?:the )?(?:winner|buyer|first person|first buyer) (?:passes|backs out|cancels|drops out)(?: (?:on|of|for) @)?|@ (?:falls through|opens(?: up)?|becomes available))(?: (.*))?$/;
+function queueRequest(shape: string): boolean {
+  const head = shape.split(/\s+(?:if|when|once|should|in case)\s+/)[0];
+  if (head.endsWith(' @') && position(head.slice(0, -2))) return true;
+  const afterCondition = OPEN_SPOT.exec(shape)?.[1];
+  return !!afterCondition && (position(afterCondition) || selfHead(afterCondition));
+}
+
+// Resolve the direction of a change to a buyer's tab before "take" can acquire anything.
+const OWN_CONTAINER = String.raw`(?:my|our) (?:tab|box|order|list|basket|cart)`;
+const REMOVE_OBJECT = new RegExp(String.raw`^(?:(?:i|we)(?: will|'ll) )?(?:take|remove|drop|scratch|cross|pull|strike|${QUICK_BUY}) @ (?:off(?: of)?|from|out of) ${OWN_CONTAINER}$`);
+const ADD_OBJECT = new RegExp(String.raw`^(?:put|add) @ (?:on|to|in|into|onto) ${OWN_CONTAINER}$`);
+const RELEASE_FRAME = /^(?:(?:i |i am )?(?:let(?:ting)? @ go|giv(?:e|ing) up @|(?:scratch|withdraw|release|cancel|drop) @|remove me from (?:(?:backup|the queue|the list) (?:on|for))?\s*@|(?:can't|cannot|can no longer|won't) (?:take|buy|keep|use) @))$/;
+const RELEASE_CLOSE = new RegExp(String.raw`\s+${CLOSER.source.slice(1)}$`);
+function removal(shape: string): boolean {
+  let core = shape.replace(/\s+(?:because|since|due to)\s+.+$/, '');
+  for (;;) {
+    const next = requestCore(core.replace(/\s+for (?:me|us)$/, '').replace(RELEASE_CLOSE, ''));
+    if (next === core) return REMOVE_OBJECT.test(core) || RELEASE_FRAME.test(core);
+    core = next;
+  }
+}
 
 type BoundAct = { intent: Act; lots: number[] };
 
 function requestFrame(clause: Clause, clauses: Clause[], index: number, section: boolean): BoundAct | undefined {
   const text = clause.text.trim();
-  const standalone = clauses.length === 1;
-  const wait = index > 0 && /^if (?:the )?(?:winner|buyer|first person) (?:passes|backs out|cancels)$/.test(clauses[index - 1].text.trim());
   const slot = objectSlot(text);
-  const shape = (slot?.shape ?? text).replace(HAND, ' me ').replace(/\s+/g, ' ').trim().replace(/\bme me\b/g, 'me');
-  // A short vocative after courtesy closes a request. It cannot introduce a new object.
-  const core = shape.replace(/\b(please|pls|thanks) [a-z]+$/, '$1').replace(/^(?:please |sorry )+/, '').replace(/(?: (?:please|pls|plz|ty|thanks|thank you))+$/, '');
+  const core = requestCore(slot?.shape ?? text);
+  const prior = clauses[index - 1];
+  const context = prior && !isQuestion(prior) && !unreal(prior.text) && !otherSale(prior.text)
+    ? prior.text.trim() : '';
+  const previous = objectSlot(context);
+  const wait = OPEN_SPOT.exec(previous?.shape ?? context);
   const as = (intent: Act): BoundAct => ({ intent, lots: slot?.lots ?? [] });
   if (!slot) {
-    if (standalone && section && (SELF_REQUEST.test(shape) || SELF_REQUEST.test(core))) return as('claim');
+    if (wait && !wait[1] && previous && (selfHead(core) || position(core))) {
+      return { intent: 'backup', lots: previous.lots };
+    }
+    if (clauses.length === 1 && section && selfHead(core)) return as('claim');
     return undefined;
   }
-  const queue = core.split(/\s+(?:if|when|should)\s+/)[0];
-  if (QUEUE_FRAME.test(queue)) return as('backup');
-  const release = core.replace(/\s+(?:because|since|due to)\s+.+$/, '').replace(/\s+(?:after all|for now|now|today|tonight)$/, '');
-  if (RELEASE_FRAME.test(release)) return as('release');
+  if (removal(core)) return as('release');
+  if (queueRequest(core)) return as('backup');
   const [head, tail] = core.split('@').map(s => s.trim());
-  const request = SELF_REQUEST.test(head) && (!tail || tail === 'me') ||
-    !head && /^(?:(?:for|to) )?me$/.test(tail) ||
-    /^(?:put|add) @ (?:on|to|in) my (?:tab|box|order)$/.test(core);
-  if (request || (core === '@' && (standalone || (index === 0 && shape !== core)))) return as(wait ? 'backup' : 'claim');
+  const direct = selfHead(head) && (!tail || tail === 'me') ||
+    !head && /^(?:(?:for|to) )?(?:me|us)$/.test(tail) || ADD_OBJECT.test(core);
+  if (direct) return as(wait && !wait[1] ? 'backup' : 'claim');
+  if (core === '@') {
+    if (position(context)) return as('backup');
+    if (clauses.length === 1 || (index === 0 && slot.shape !== core) || selfHead(context)) return as('claim');
+  }
   return undefined;
 }
 
@@ -1612,22 +1696,38 @@ function parseFrame(words: string, clauses: Clause[], index: number, section: bo
   return intent ? { ...parsed, intent, text, lots: lotsIn(text, intent) } : null;
 }
 
+// Match the negated object to a replacement, independently of apologies or
+// explanations. Keep other acts in the comment in their original positions.
+function correctionFrames(clauses: Clause[]): Map<number, ParsedFrame> {
+  const result = new Map<number, ParsedFrame>();
+  if (!clauses.some(c => /\bnot\s+(?:lots?\s*)?#?\d/.test(c.text))) return result;
+  const candidates = clauses.map((c, index) => {
+    if (isQuestion(c) || unreal(c.text) || otherSale(c.text)) return null;
+    const text = requestCore(c.text.trim()).replace(/^(?:(?:oops|sorry|typo|wrong number|correction)\s+)+/, '');
+    const slot = objectSlot(text);
+    if (!slot) return null;
+    const frame = { index, text, lots: slot.lots, handoffOnly: false, queueTalk: false, governedOnly: false };
+    if (slot.shape === 'not @') return { ...frame, intent: 'release' as const };
+    if (/^(?:(?:i )?(?:meant|mean|claim|take|mine|sold) )?@$/.test(slot.shape)) return { ...frame, intent: 'claim' as const };
+    return null;
+  });
+  for (const wrong of candidates) {
+    if (wrong?.intent !== 'release') continue;
+    const right = candidates.find(c => c?.intent === 'claim' && !result.has(c.index));
+    if (!right) continue;
+    result.set(Math.min(wrong.index, right.index), wrong);
+    result.set(Math.max(wrong.index, right.index), right);
+  }
+  return result;
+}
+
 function readings(raw: string, section = false): Reading[] {
   const words = frameText(raw);
   if (/^c$/i.test(words.trim()) || isBareLotList(words)) return [{ intent: 'claim', text: words, lots: lotsIn(words, 'claim') }];
   const clauses = clausesOf(words);
-  // A correction cancels only the negated object, then claims the replacement.
-  if (clauses.length === 2 && !clauses.some(c => isQuestion(c) || unreal(c.text) || otherSale(c.text))) {
-    const slots = clauses.map(c => objectSlot(c.text.trim()));
-    const wrong = slots.find(s => /^(?:oops )?not @$/.test(s?.shape ?? ''));
-    const right = slots.find(s => /^(?:(?:i )?(?:meant|mean|claim|take|mine|sold) )?@$/.test(s?.shape ?? ''));
-    if (wrong && right) return [
-      { intent: 'release', text: wrong.shape, lots: wrong.lots },
-      { intent: 'claim', text: right.shape, lots: right.lots },
-    ];
-  }
+  const corrected = correctionFrames(clauses);
   const read = clauses
-    .map((_, index) => parseFrame(words, clauses, index, section))
+    .map((_, index) => corrected.get(index) ?? parseFrame(words, clauses, index, section))
     .filter((frame): frame is ParsedFrame => frame !== null);
   // "Claim lot 3, I will pass the box on" claims the box and says where it is going. Handing a thing
   // onward only releases when nothing else in the comment claims or queues for it.
