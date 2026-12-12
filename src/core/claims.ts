@@ -425,7 +425,7 @@ function clausesOf(words: string): Clause[] {
   const text = words.replace(/’/g, "'");
   const out: Clause[] = [];
   let at = 0;
-  for (const m of text.matchAll(/[.!?;,:]+|\n+|\s+\bbut\b\s+|\s+[-–—]\s+/gi)) {
+  for (const m of text.matchAll(/[.!?;,:]+|\n+|\s+\bbut\b\s+|\s+[-–—]\s+|\s+\band\b\s+(?=(?:put|add|place|list|count|keep|mark|sign|slot|pencil|write)\s+(?:me|my\s+name)\b|(?:i\s+(?:will|'ll)\s+(?:be|go)|i'?m)\s+(?:the\s+)?(?:back ?up|second|next)\b|back ?up\b|(?:wait|waiting)\s+in\b)/gi)) {
     out.push({ text: text.slice(at, m.index).toLowerCase(), asked: m[0].includes('?'), at, end: m.index });
     at = m.index + m[0].length;
   }
@@ -457,7 +457,7 @@ function isQuestion(clause: Clause): boolean {
     // Question shape without a mark: a wh word opening the clause, an any-word asking about someone, or a
     // modal opening ahead of a noun phrase subject ("can lot 3 be mine", "could this be mine").
     /^(?:who|whose|whom|which|what)\b(?!\s+(?:a|an)\b)/.test(t) ||
-    (/^any(?:one|body)?\b/.test(t) && !/^any(?:one|body)(?:\s+else)?\s+(?:can|could|may|should|is welcome)\b/.test(t)) ||
+    (/^any(?:one|body)?\b/.test(t) && !/^any(?:one|body)(?:\s+else)?(?:\s+(?:is\s+)?(?:behind|after|below|waiting|next|in\s+line)(?:\s+(?:me|us))?)?\s+(?:can|could|may|should|is welcome)\b/.test(t)) ||
     /^(?:can|could|would|will|may|might|should)\s+(?:lots?|#|\d|the|this|that|these|those|my)\b/.test(t) ||
     /^(?:may|might|should|shall)\s+(?:i|we)\b/.test(t) ||
     // Asking about the state of a lot, or asking to be told it: "lot 3 claimed yet", "wondering if lot 3 is
@@ -958,7 +958,7 @@ function boundTakeBack(text: string, m: RegExpExecArray): ReleaseKind {
  * Shared by the let have, can have and transfer frames. A role or a carrier is never one.
  */
 const QUEUE_RECIPIENT =
-  '(?:(?:the\\s+)?(?:next|first)(?:\\s+(?:person|buyer|bidder|one|guy|lady|claimant|in\\s+line))?|(?:the\\s+)?(?:person|buyer|bidder|one|guy|lady|claimant)\\s+(?:behind|after|waiting|next|below|in\\s+line)(?:\\s+(?:me|us|him|her))?(?:\\s+in\\s+(?:line|the\\s+queue))?|(?:the\\s+)?(?:person|buyer|bidder|one|guy|lady)\\s+(?:who\\s+is|that\\s+is|who\'s|is)\\s+(?:waiting|next|behind|after)|(?:someone|somebody|anyone|anybody)(?:\\s+else)?|whoever(?:\\s+(?:is|\'s)\\s+(?:waiting|next|behind|after|in\\s+line|first|up))?|another(?:\\s+(?:person|buyer|bidder|one))?|other(?:\\s+(?:person|buyer|bidder|one))?)';
+  '(?:(?:the\\s+)?(?:next|first)(?:\\s+(?:person|buyer|bidder|one|guy|lady|claimant|in\\s+line))?|(?:the\\s+)?(?:person|buyer|bidder|one|guy|lady|claimant)\\s+(?:behind|after|waiting|next|below|in\\s+line)(?:\\s+(?:me|us|him|her))?(?:\\s+in\\s+(?:line|the\\s+queue))?|(?:the\\s+)?(?:person|buyer|bidder|one|guy|lady)\\s+(?:who\\s+is|that\\s+is|who\'s|is)\\s+(?:waiting|next|behind|after)(?:\\s+(?:me|us))?|(?:someone|somebody|anyone|anybody)(?:\\s+else)?(?:\\s+(?:is\\s+)?(?:behind|after|below|waiting|next|in\\s+line)(?:\\s+(?:me|us))?)?|whoever(?:\\s+(?:is|\'s|are)\\s+(?:waiting|next|behind|after|below|in\\s+line|first|up)(?:\\s+(?:me|us))?)?|another(?:\\s+(?:person|buyer|bidder|one))?|other(?:\\s+(?:person|buyer|bidder|one))?)';
 const QUEUE_HAS_IT = new RegExp('\\b' + QUEUE_RECIPIENT + '\\s+(?:can|could|may|should|is welcome to|are welcome to|is free to|gets? to)\\s+have\\s+(?:it|this|that|lot|#|\\d|the\\s+lot)', 'i');
 const LET_QUEUE_HAVE = new RegExp('^\\s+' + QUEUE_RECIPIENT + '\\s+have\\s+(?:it|this|that|lot|#|\\d|the|my)\\b');
 
@@ -990,7 +990,7 @@ const NO_LONGER_NEEDED = new RegExp('\\b(?:do not|don\'t|dont|did not|didn\'t|no
 /** Only a close, a reason or a change of mind may follow a negated acquisition; anything else places it. */
 /** One closer slot for every release frame: a time, a change of mind, or a plain close. */
 const CLOSER =
-  /^(?:any longer|any more|anymore|right now|at the moment|at this time|this time|this round|this once|this week|today|tonight|for now|for today|for the moment|after all|now|unfortunately|sadly|sorry|though|honestly|at all)\b/;
+  /^(?:any longer|any more|anymore|right now|at the moment|at this time|(?:this|that|the|my|our)\s+(?:time|round|once|week|weekend|month|sale|auction|drop|go|batch|live|stream|show|event|day|morning|evening|season|one)|today|tonight|for now|for today|for the moment|after all|now|unfortunately|sadly|sorry|though|honestly|at all)\b/;
 const acquisitionTail = (raw: string): boolean => {
   const tail = stripCourtesy(raw)
     .trim()
@@ -1234,7 +1234,7 @@ function asksBackup(text: string): boolean {
   if (second) return true;
   // A place in line said by position alone: "in line please", "behind Bo please", "after Bo thanks". The clause opens
   // with the slot, so it is the buyer asking for it. A time or place after "after" or "behind" is talk.
-  if (lands(text, /^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|hi|hello|also|actually)\s+)*(?:(?:i\s+(?:will|'ll)\s+(?:be|go)|i'm|i\s+am|me)\s+)?(?:in\s+(?:the\s+)?(?:line|queue)|(?:(?:right|just|directly|immediately)\s+)?(?:behind|after|following)\s+(?:the\s+)?(?!first\b)\w+)(?=\b)/g, (m) => {
+  if (lands(text, /^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|hi|hello|also|actually)\s+)*(?:(?:i\s+(?:will|'ll)\s+(?:be|go)|i'm|i\s+am|me)\s+)?(?:(?:(?:right|just|directly|immediately|only|actually|still|also)\s+)?in\s+(?:the\s+)?(?:line|queue)|(?:(?:right|just|directly|immediately)\s+)?(?:behind|after|following)\s+(?:the\s+)?(?!first\b)\w+)(?=\b)/g, (m) => {
     const rel = m[0].match(/(?:behind|after|following)\s+(the\s+)?(\w+)/);
     const word = rel?.[2];
     // "Behind the house" places a thing; behind a person, or the winner or buyer, places the line.
@@ -1298,9 +1298,9 @@ const VENUE_BRAND =
   /\b(?:in|on|with|at|from|through|via|over\s+(?:on|at)|from)\s+(?:ebay|etsy|poshmark|mercari|whatnot|vinted|depop|tiktok(?:\s+shop)?|instagram|offerup|craigslist|amazon|temu|shein|walmart|target|costco|shopify|grailed|therealreal|reverb|marketplace|facebook\s+marketplace)\b/;
 const VENUE_NAME = /\b(?:on|through|via|over\s+on|over\s+at)\s+([a-z][a-z0-9']{2,})\b/g;
 /** Behind a bare in or at a name is a venue only when it is not a common place, time or manner word. */
-const VENUE_NAME_IN_AT = /\b(?:in|at)\s+([a-z][a-z0-9']{4,})\b/g;
+const VENUE_NAME_IN_AT = /\b(?:in|at|with)\s+([a-z][a-z0-9']{4,})\b/g;
 const NOT_A_PLACE_WORD =
-  /^(?:paste|front|place|chat|there|advance|general|writing|return|person|queue|least|school|midnight|dinner|breakfast|lunch|supper|checkout|pickup|payment|bulk|former|latter|number|quantity|total|particular|addition|exchange|between|future|order|stock|error|honesty|passing|public|private|which|where|while|until|about|above|after|again|ahead|alone|always|another|around|before|behind|below|beside|beyond|inside|outside|though|through|toward|towards|under|within|without|yesterday|tomorrow|tonight|evening|morning|afternoon|weekend|weeknight|summer|winter|spring|autumn|january|february|march|april|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|great|short|small|large|whole|entire|every|other|almost|likely|really|simply|actually|please|thanks|sorry|before|during)$/;
+  /^(?:pleasure|regret|regrets|apologies|apology|sadness|gratitude|interest|permission|respect|sorrow|hesitation|reluctance|difficulty|confidence|certainty|nothing|something|everything|anything|everyone|honesty|checks?|chime|paste|front|place|chat|there|advance|general|writing|return|person|queue|least|school|midnight|dinner|breakfast|lunch|supper|checkout|pickup|payment|bulk|former|latter|number|quantity|total|particular|addition|exchange|between|future|order|stock|error|honesty|passing|public|private|which|where|while|until|about|above|after|again|ahead|alone|always|another|around|before|behind|below|beside|beyond|inside|outside|though|through|toward|towards|under|within|without|yesterday|tomorrow|tonight|evening|morning|afternoon|weekend|weeknight|summer|winter|spring|autumn|january|february|march|april|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|great|short|small|large|whole|entire|every|other|almost|likely|really|simply|actually|please|thanks|sorry|before|during)$/;
 const venueInPiece = (piece: string): boolean => {
   if (OTHER_VENUE_DET.test(piece) || VENUE_BRAND.test(piece)) return true;
   for (const m of piece.matchAll(VENUE_NAME)) {
@@ -1393,6 +1393,9 @@ function actsOf(text: string): ClauseActs {
     }) ||
     lands(text, /\bmine\b/g, (m) => !/^\s+(?:is|was|has|arrived|came|looks|died)\b/.test(after(text, m))) ||
     lands(text, /\bdibs\b/g, (m) => !/^\s+(?:on\s+)?(?:the\s+)?(?:second|2nd|backup|back up)\b/.test(after(text, m))) ||
+    // A named lot list given to the speaker, or a bare number taken: "lots 3 and 4 for me please", "take 3 plus 4".
+    lands(text, /\b(?:lots?\s*#?\s*\d+|#\s*\d+)(?:\s*(?:,|and|&|plus|\+)\s*(?:lots?\s*)?#?\s*\d+)*\s+for me\b/g, (m) => !/\b(?:is|are|was|were|not|if|whether)\s+$/.test(before(text, m))) ||
+    lands(text, /\b(?:take|taking)\s+\d{1,3}\b/g, (m) => !measureAfter(after(text, m)) && !/\b(?:you|they|he|she|if|when|whenever|who|that|and|not|never|don't|dont)\s+(?:(?:can|could|may|might|should|will|would|must|do|does)\s+)?$/.test(before(text, m))) ||
     // A claim slot, not a roster: wanting, needing or taking the named lot, or being back in on it.
     lands(text, /\b(?:(?:i|we)\s+)?(?:want(?:ed)?|wanna|need(?:ed)?|would like|'d like|will take|'ll take|take|taking)\s+(?:lots?\s*#?\s*\d+|#\s*\d+)\b/g, (m) =>
       !/^\s*(?:to|if|when|whenever|before|by|shipped|delivered|sent|mailed|packed|held|set|set aside|bundled|combined|with|and\s+(?:lots?|#)\b.*\b(?:shipped|together))\b/.test(after(text, m)) && !/\b(?:you|they|he|she|if|when|whenever|who|that|and)\s+(?:(?:can|could|may|might|should|will|would|must|do|does)\s+)?$/.test(before(text, m)) && !/\b(?:don't|dont|do not|didn't|did not|never|not|no longer|wouldn't|won't)\s+$/.test(before(text, m))) ||
@@ -1482,7 +1485,19 @@ function misreadIntent(words: string): Intent {
 }
 
 function intentOf(words: string): Intent {
-  if (/^c$/i.test(words.trim()) || isBareLotList(words)) return 'claim';
+  const seq = actSequence(words);
+  return seq.length ? seq[seq.length - 1] : null;
+}
+
+/**
+ * The acts one comment performs, in the order it says them. Usually one. "Cancel my claim on lot 3 but backup
+ * please" is two: the claim is let go, then the buyer queues behind whoever arrived first. Each becomes its
+ * own event at the comment's own arrival, read in the order it was said, so the first claim still wins
+ * because the clock says so. Only a release followed by a backup stays two acts; any other change of mind
+ * is the last thing said, as before.
+ */
+function actSequence(words: string): Act[] {
+  if (/^c$/i.test(words.trim()) || isBareLotList(words)) return ['claim'];
   const clauses = clausesOf(words);
   const read = clauses
     .map((clause) => ({ clause, ...clauseIntent(clause) }))
@@ -1495,17 +1510,29 @@ function intentOf(words: string): Intent {
   // strong release above, naming the claim, spot or lot itself, a reason, or a change of mind, remains.
   const kept = unhanded.some((s) => s.intent === 'claim') ? unhanded.filter((s) => !s.governedOnly) : unhanded;
   const said = kept.some((s) => s.intent === 'claim') ? kept.filter((s) => !s.queueTalk) : kept;
-  if (!said.length) return misreadIntent(clauses.filter((c) => !isQuestion(c)).map((c) => c.text).join(' '));
-  let act = said[0];
+  if (!said.length) {
+    const misread = misreadIntent(clauses.filter((c) => !isQuestion(c)).map((c) => c.text).join(' '));
+    return misread ? [misread] : [];
+  }
+  let seq: (typeof said)[number][] = [said[0]];
   for (const next of said.slice(1)) {
+    const last = seq[seq.length - 1];
     // "Next, sold lot 3" is one backup said in two short breaths, the same as "next sold". A buyer who
     // changes their mind says so: "next, actually claim lot 3" claims.
-    const terse = (s: typeof act) => s.clause.text.trim().split(/\s+/).length <= 5;
+    const terse = (s: typeof last) => s.clause.text.trim().split(/\s+/).length <= 5;
     const reversal = /\b(?:actually|wait|instead|scratch|changed my mind)\b/.test(next.clause.text);
-    if (act.intent === 'backup' && next.intent === 'claim' && terse(act) && terse(next) && !reversal) continue;
-    act = next;
+    if (last.intent === 'backup' && next.intent === 'claim' && terse(last) && terse(next) && !reversal && seq.length === 1) continue;
+    if (last.intent === 'release' && next.intent === 'backup' && seq.length === 1) {
+      seq = [last, next];
+      continue;
+    }
+    if (last.intent === 'backup' && seq.length === 2 && next.intent === 'backup') {
+      seq = [seq[0], next];
+      continue;
+    }
+    seq = [next];
   }
-  return act.intent;
+  return seq.map((s) => s.intent);
 }
 
 /*
@@ -1597,7 +1624,7 @@ function listRest(text: string, from: number): { lots: FoundLot[]; end: number }
 }
 
 const ACT_WORD =
-  /\b(?:un ?claim(?:ed|ing)?|claim(?:ed|ing)?|sold|mine|dibs|next|back ?up|releasing|release[ds]?|never ?mind|nvm|cancel(?:led|ed|ing|ling)?|pass(?:ing)?|withdraw(?:ing)?|give|hand|i'?ll take|i will take|take it|want it|(?:don't|dont|do not|no longer)\s+want|wrong one)\b/gi;
+  /\b(?:un ?claim(?:ed|ing)?|claim(?:ed|ing)?|sold|mine|dibs|next|back ?up|releasing|release[ds]?|never ?mind|nvm|cancel(?:led|ed|ing|ling)?|pass(?:ing)?|withdraw(?:ing)?|give|hand|take|taking|i'?ll take|i will take|take it|want it|(?:don't|dont|do not|no longer)\s+want|wrong one)\b/gi;
 const AT_ACT = new RegExp(String.raw`^\s*[:,!]?\s*(?:please\s+)?(?:(?:on|for)\s+)?(?:this\s+one\s+)?` + LOT_NUMBER, 'i');
 
 /** The lot lists in one stretch of words. Bare lists count only when the stretch performs an act. */
@@ -1739,7 +1766,8 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
     const here = c.parent !== null ? lotOfComment.get(c.parent) ?? 0 : nested ? 0 : section;
 
     const words = withoutReplyName(spoken(c.body, names), replyNames);
-    const intent = c.fromSeller ? null : intentOf(words);
+    const acts = c.fromSeller ? [] : actSequence(words);
+    const intent = acts.length ? acts[acts.length - 1] : null;
     const maxLot = options.maxLot ?? (used.size ? Math.max(...used) : undefined);
     if (!intent) {
       // Talk and questions wait where the seller can read them. A buyer who names a lot is read under that
@@ -1758,16 +1786,18 @@ export function trackComments(comments: ThreadComment[], options: ClaimOptions =
       continue;
     }
     for (const lot of lots) {
-      const claim: Claim = {
-        commentIndex: c.index,
-        author: c.author,
-        lot,
-        kind: intent === 'backup' ? 'backup' : 'claim',
-        timeHint: c.timeHint,
-        section: here,
-        text: words,
-      };
-      events.push({ claim, act: intent, read: events.length });
+      for (const act of acts) {
+        const claim: Claim = {
+          commentIndex: c.index,
+          author: c.author,
+          lot,
+          kind: act === 'backup' ? 'backup' : 'claim',
+          timeHint: c.timeHint,
+          section: here,
+          text: words,
+        };
+        events.push({ claim, act, read: events.length });
+      }
     }
   }
 
