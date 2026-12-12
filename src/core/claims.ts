@@ -646,7 +646,7 @@ function talkSlot(c: string): boolean {
     // circumstance, not a destination: "in the middle of a move", "on the heels of a
     // layoff", "in the face of rising rent". "In the back of the truck" keeps its place.
     const remainder = c.slice(m.index + m[0].length - m[3].length);
-    if (/^\w+\s+of\b/.test(remainder) && !(remainder.match(/\w+/g)?.slice(0, 7) ?? []).some((w) => PLACE_NOUN.test(w))) {
+    if (/^(?:middle|thick|heels|face|midst|wake|light|course|event|process|aftermath|sake|name|absence|presence|throes|grip|interest|spirit|case|matter)\s+of\b/.test(remainder) && !(remainder.match(/\w+/g)?.slice(0, 7) ?? []).some((w) => PLACE_NOUN.test(w)) && abstractPhrase((remainder.match(/\w+/g) ?? []).slice(2, 6))) {
       circumstance = true;
       continue;
     }
@@ -695,6 +695,12 @@ function asksNext(text: string): boolean {
     const rest = stripCourtesy(after(text, m).replace(/\b(?:please|thank you|thank u|thanks|thx)\s+\w+\s*$/i, ' '));
     const head = before(text, m);
     if (NEXT_THING.test(rest)) return false;
+    // "To the next person" is the receiver of a giving verb, never a request to be next.
+    if (/\bto(?:\s+the)?\s*$/.test(head)) return false;
+    // "The next spot please", "I want the next spot": the slot named with its determiner in front.
+    if (/\b(?:the|a|my)\s+$/.test(head) && /^\s+(?:spot|place|position|slot)\b/.test(rest)) {
+      return followsQueueWord(rest.replace(/^\s+(?:spot|place|position|slot)\b/, '')) === 1;
+    }
     // "claim the next lot" names the lot after this one. "next lot 3" asks to be next on lot 3.
     if (/\bthe\s+$/.test(head) && /^\s+(?:lot|item|plant|one)\b(?!\s*#?\s*\d)/.test(rest)) return false;
     if (/\b(?:pay|paid|ship|shipping|see|talk|send)\s+(?:you\s+|it\s+)?$/.test(head) && !rest.trim()) return false;
@@ -749,7 +755,7 @@ const logisticsTo = (raw: string): boolean => {
   const m = rest.match(LOGISTICS_RE);
   if (!m) return false;
   if (m[1] === undefined) return true;
-  const words = m[1].split(/\s+/);
+  const words = m[1].split(/\s+/).filter((w) => !/^(?:please|thanks|thank|you|sorry|thx)$/.test(w));
   const qualified = /\s(?:at|in|on|who|that|by|from|with|near|outside|over|for|tomorrow|today|tonight)\b/.test(' ' + rest.slice(rest.indexOf(m[1]) + m[1].length));
   // "The next person" and "the winner" are the queue: every word is a queue word and nothing places it.
   // "The next driver", "the delivery person" and "the person at the desk" are a role.
@@ -817,7 +823,7 @@ function passes(text: string): LetGo {
  */
 function handsAway(text: string): LetGo {
   let out: LetGo = null;
-  for (const m of text.matchAll(/\b(?:give|giving|gave|hand|handing|transfer(?:ring)?|surrender(?:ing)?|relinquish(?:ing)?)\b/g)) {
+  for (const m of text.matchAll(/\b(?:give|giving|gave|hand|handing|transfer(?:ring)?|surrender(?:ing)?|relinquish(?:ing)?|offer(?:ing|ed)?|send(?:ing)?|yield(?:ing)?|cede|ceding|forward(?:ing)?|gift(?:ing)?)\b/g)) {
     if (negatedAt(text, m.index)) continue;
     const rest = after(text, m);
     if (/^\s+(?:me|us|you|thanks|thank|a\s+(?:minute|moment|second|sec|bit|shout|look))\b/.test(rest)) continue;
@@ -987,8 +993,18 @@ function letsGo(text: string): ReleaseKind {
     }) ||
     // The speaker taken out of the sale, said about themselves: "remove me", "take my name off", "pull me
     // out", "I want out", "no longer interested", "someone else can have it", "give it back", "up for grabs".
-    lands(text, /\b(?:remove|take|drop|delete|pull|cut|strike|scratch|cancel|erase|release|withdraw|get)\s+(?:me|my\s+(?:name|claim|spot|bid|dibs|place))(?:\s+(?:out|off|back|from|down))?\b/g, (m) => !/^\s+(?:out\s+)?(?:to|for|with|home|along)\b/.test(after(text, m)) && !/\b(?:from|off)\s+(?:the\s+|your\s+|my\s+)?(?:mailing|email|e-mail|text|newsletter|sms|distribution|group|chat|texting|notification)/.test(m[0] + after(text, m))) ||
+    lands(text, /\b(?:(?:remove|take|drop|delete|pull|cut|strike|scratch|cancel|erase|release|withdraw|cross)\s+(?:me|my\s+(?:name|claim|spot|bid|dibs|place))(?:\s+(?:out|off|back|from|down))?|(?!(?:keep|let|leave|invite|help|ask|call|text|email|message|tell|show|bring|send|put|have|see|want|need)\b)[a-z]+\s+(?:me|my\s+(?:name|claim|spot|bid|dibs|place))\s+(?:out|off))\b/g, (m) =>  !/^\s+(?:out\s+)?(?:to|for|with|home|along)\b/.test(after(text, m)) && !/\b(?:from|off)\s+(?:the\s+|your\s+|my\s+)?(?:mailing|email|e-mail|text|newsletter|sms|distribution|group|chat|texting|notification)/.test(m[0] + after(text, m))) ||
     /\b(?:i|we)\s+(?:want|wanna|need|have|got|'d like|would like)\s+(?:to\s+)?out\b/.test(text) ||
+    /\bstep(?:ping|ped)?\s+aside\b|\bstand(?:ing)?\s+aside\b/.test(text) ||
+    // A negated acquisition of the lot, with nothing placing it: "I cannot buy this after all", "not for me".
+    lands(text, /\b(?:can(?:'t|not)|can not|cant|won't|wont|will not|am not able to|'m not able to|unable to|no longer|not going to|couldn't|could not|won't be able to|will not be able to)\s+(?:be able to\s+)?(?:take|buy|have|get|afford|keep|do|make)\s+(?:this(?:\s+one)?|it|that|lot\s*#?\s*\d+|the\s+lot)\b/g, (m) => {
+      const tail = stripCourtesy(after(text, m)).trim();
+      return tail === '' || /^(?:after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
+    }) ||
+    lands(text, /\bnot for me\b/g, (m) => {
+      const tail = stripCourtesy(after(text, m)).trim();
+      return tail === '' || /^(?:after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
+    }) ||
     /\b(?:give|hand|send|put|set)\s+(?:this one|it|this|that|lot\s*#?\s*\d+|#\s*\d+)\s+back\b/.test(text) ||
     /\bup for grabs\b/.test(text) ||
     /\b(?:someone|somebody|anyone|anybody|whoever|the next (?:person|buyer|one))(?:\s+else)?\s+(?:can|could|may|should|is welcome to|are welcome to)\s+have\s+(?:it|this|that|lot|#|\d)/.test(text) ||
@@ -1095,11 +1111,21 @@ function asksBackup(text: string): boolean {
   if (second) return true;
   // A place in line said by position alone: "in line please", "behind Bo please", "after Bo thanks". The clause opens
   // with the slot, so it is the buyer asking for it. A time or place after "after" or "behind" is talk.
-  if (lands(text, /^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|hi|hello|also|actually)\s+)*(?:in\s+(?:the\s+)?(?:line|queue)|(?:behind|after)\s+(?:the\s+)?(?!first\b)\w+)(?=\b)/g, (m) => {
-    const word = m[0].match(/(?:behind|after)\s+(?:the\s+)?(\w+)/)?.[1];
+  if (lands(text, /^\s*(?:(?:ok|okay|so|and|then|sorry|please|yes|hi|hello|also|actually)\s+)*(?:(?:i\s+(?:will|'ll)\s+(?:be|go)|i'm|i\s+am|me)\s+)?(?:in\s+(?:the\s+)?(?:line|queue)|(?:(?:right|just|directly|immediately)\s+)?(?:behind|after|following)\s+(?:the\s+)?(?!first\b)\w+)(?=\b)/g, (m) => {
+    const rel = m[0].match(/(?:behind|after|following)\s+(the\s+)?(\w+)/);
+    const word = rel?.[2];
+    // "Behind the house" places a thing; behind a person, or the winner or buyer, places the line.
+    if (rel?.[1] && !/^(?:winner|buyer|bidder|person|claimant|one|next|first|last|guy|lady)$/.test(word ?? '')) return false;
     if (word !== undefined && TIME_OBJECT.test(word)) return false;
     return followsQueueWord(text.slice(m.index + m[0].length)) === 1;
   })) return true;
+  // Joining or waiting in the line, said with a first person verb in front: "I will wait in line", "joining
+  // the line", "get me in the queue". Waiting in line at a store is talk, because a place follows it.
+  if (
+    lands(text, /\b(?:(?:wait|waiting|stand|standing|stay|staying|join|joining|get|getting|be|being|jump|jumping|put|putting|add|adding)(?:\s+me)?\s+(?:in|on|into|to)\s+(?:the\s+|a\s+|that\s+)?|(?:join|joining)\s+(?:the\s+|a\s+)?)(?:line|queue)\b/g, (m) => followsQueueWord(after(text, m)) === 1)
+  ) {
+    return true;
+  }
   // Being put on the line itself: "put me in line", "add me to the waitlist", "sign me up for the waitlist",
   // "waitlist me please". The person is the one placed, so the act is bound by the frame.
   if (
