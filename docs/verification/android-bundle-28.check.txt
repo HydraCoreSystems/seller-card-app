@@ -1,0 +1,45 @@
+Bundle: seller-card-app-28.aab
+Size bytes: 132791803
+SHA256: ede62138b1efa01414d2869674f9e492ea56b336695aedc00031ab8d2cd0b1fe
+
+== Signature ==
+jar verified
+- Signed by "CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown"
+      X.509, CN=Philip Achleman, OU=Unknown, O=Gathering Moss LLC, L=Unknown, ST=Unknown, C=Unknown
+Self signed upload key, so a PKIX chain warning is expected. Play checks the key at upload.
+
+== Manifest (read from the finished bundle) ==
+  package=com.gatheringmoss.sellercard
+  versionCode=28
+  versionName=1.1.0
+  compileSdkVersion=37
+  permission=android.permission.ACCESS_NETWORK_STATE
+  permission=android.permission.CAMERA
+  permission=android.permission.INTERNET
+  permission=android.permission.READ_EXTERNAL_STORAGE
+  permission=android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+  permission=android.permission.WRITE_EXTERNAL_STORAGE
+  permission=com.android.vending.BILLING
+  permission=com.gatheringmoss.sellercard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+  permission=com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE
+  allowBackup=false
+package: com.gatheringmoss.sellercard (matches)
+versionName: 1.1.0 (manifest matches app.json)
+Full manifest saved beside the bundle as seller-card-app-28.manifest.txt
+PASS  permission absent: USE_BIOMETRIC
+PASS  permission absent: USE_FINGERPRINT
+PASS  permission absent: VIBRATE
+PASS  allowBackup is false, so Android does not copy app data to a Google account on its own
+versionCode in the manifest: 28
+
+== String scans over the code and the app bundle ==
+PASS  absent:  SprigList
+PASS  absent:  the old paywall sentence saying Pro is sold in the iPhone and iPad app only
+PASS  absent:  tie box wording
+PASS  absent:  seller call wording
+PASS  absent:  test variant name
+PASS  present: Play product id monthly
+PASS  present: Play product id annual
+PASS  present: arrival order wording
+
+RESULT: CLEAR
