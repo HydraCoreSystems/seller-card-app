@@ -458,7 +458,12 @@ function isQuestion(clause: Clause): boolean {
     // modal opening ahead of a noun phrase subject ("can lot 3 be mine", "could this be mine").
     /^(?:who|whose|whom|which|what)\b(?!\s+(?:a|an)\b)/.test(t) ||
     /^any(?:one|body)?\b/.test(t) ||
-    /^(?:can|could|would|will|may|might|should)\s+(?:lots?|#|\d|the|this|that|these|those|my)\b/.test(t)
+    /^(?:can|could|would|will|may|might|should)\s+(?:lots?|#|\d|the|this|that|these|those|my)\b/.test(t) ||
+    /^(?:may|might|should|shall)\s+(?:i|we)\b/.test(t) ||
+    // Asking about the state of a lot, or asking to be told it: "lot 3 claimed yet", "wondering if lot 3 is
+    // claimed", "tell me if", "let me know whether", "curious who has it".
+    /^(?:i\s+(?:am\s+|'m\s+)?)?(?:just\s+)?(?:wondering|wonder|curious|checking|asking|want to know|need to know|trying to see|trying to find out|tell me|let me know|do you know|does anyone know|anyone know|anybody know|know)\s+(?:if|whether|who|what|which|when|where|how|about|is|are)\b/.test(t) ||
+    (/\byet\s*$/.test(t) && !/^(?:i|we|claim|sold|mine|dibs|i'?ll)\b/.test(t))
   );
 }
 
@@ -578,7 +583,7 @@ const PLACE_NOUN =
 
 /** Abstract by shape: a state, a condition, a money or time pressure, never a thing a parcel can be put in or on. */
 const ABSTRACT_WORD =
-  /(?:tion|tions|sion|sions|ment|ments|ness|ance|ence|ency|ity|ities|ship|ure|ress|ain|ess|ial|ical|ic|ive|ous|ful|ary|ory|age)$|^(?:income|debt|debts|bill|bills|rent|budget|money|funds|family|health|life|cost|costs|hardship|layoff|layoffs|pay|school|trouble|need|need|stress|strain|job|jobs|work|loss|bind|crunch|pinch|duress|illness|sickness|surgery|move|divorce|baby|kids?|hours|shift|shifts|week|weeks|reasons?|grounds|account|accounts)$/;
+  /^(?:income|debt|debts|bill|bills|rent|budget|money|funds|family|health|life|cost|costs|hardship|layoff|layoffs|pay|school|trouble|need|stress|strain|job|jobs|work|loss|bind|crunch|pinch|duress|illness|sickness|surgery|move|divorce|baby|kid|kids|hours|shift|shifts|week|weeks|reason|reasons|grounds|financial|medical|personal|emotional|economic|pressure|emergency|emergencies|circumstances|necessity|savings|expenses|mortgage|repairs?|taxes|fees?|care|time|difficulty|difficulties|situation|changes?|constraints?|limits?|concerns?|doubts?|worry|worries|timing|priorities|obligations?|commitments?|issues?|problems?|setbacks?|uncertainty|illness|recovery)$/;
 function abstractPhrase(words: string[]): boolean {
   return words.some((w) => ABSTRACT_WORD.test(w));
 }
@@ -619,7 +624,7 @@ function talkSlot(c: string): boolean {
     if (/^(?:case|fact|time|all|once|chance|full|now|then|me|you|us|it|this|that|second|way|end|mind|everything|anything|light|view|short|general|whole|meantime|point|stage|moment|circumstances)$/.test(m[3])) continue;
     const words = c.slice(m.index + m[0].length - m[3].length).match(/\w+/g)?.slice(0, 6) ?? [];
     // "With Target", "with Amazon": a bare name behind with is a venue unless an abstract or running word shows a circumstance.
-    if (m[1] === 'with' && !m[2] && !abstractPhrase(words.slice(0, 3)) && !/ing\b/.test(words.slice(0, 4).join(' '))) return true;
+    if (m[1] === 'with' && !(m[2] && /^(?:a|an|one|some)\s+$/.test(m[2])) && !abstractPhrase(words.slice(0, 3)) && !/ing\b/.test(words.slice(0, 4).join(' '))) return true;
     if (/^(?:with|amid|among|during|given|despite|without)$/.test(m[1])) {
       circumstance = true;
       continue;
@@ -732,9 +737,23 @@ const stronger = (a: LetGo, b: LetGo): LetGo => (a === 'release' || b === 'relea
  * shape: a determiner or a possessive opens a role phrase, and only a queue head noun takes it out of delivery.
  */
 const LOGISTICS_RE =
-  /\bto\s+(?:the|a|an|my|our|your|his|her|their|that|this)\s+(?!(?:next|first|other|another|winner|buyer|bidder|person|queue|line|list|runner|second|backup|one)\b)\w/;
+  /\bto\s+(?:(?:ups|fedex|usps|dhl|amazon|royal mail|canada post|parcelforce|purolator|ontrac|lasership|the post office)\b|(?:the|a|an|my|our|your|his|her|their|that|this|one of)\s+(\w+(?:\s+\w+){0,7}?)(?:\s+(?:at|in|on|who|that|by|from|with|near|outside|over|for|of|tomorrow|today|tonight)\b.*)?$)/;
+/** The queue named as the receiver: the head of the phrase is a queue noun with nothing placing it. */
+const QUEUE_HEAD = /^(?:next|first|other|another|winner|buyer|bidder|person|queue|line|list|runner|second|backup|claimant|one|in line)$/;
+const logisticsTo = (raw: string): boolean => {
+  const rest = raw.replace(/\bin\s+(?:the\s+)?(?:line|queue)\b/g, ' ');
+  const m = rest.match(LOGISTICS_RE);
+  if (!m) return false;
+  if (m[1] === undefined) return true;
+  const words = m[1].split(/\s+/);
+  const qualified = /\s(?:at|in|on|who|that|by|from|with|near|outside|over|for|tomorrow|today|tonight)\b/.test(' ' + rest.slice(rest.indexOf(m[1]) + m[1].length));
+  // "The next person" and "the winner" are the queue: every word is a queue word and nothing places it.
+  // "The next driver", "the delivery person" and "the person at the desk" are a role.
+  if (!qualified && words.every((w) => /^(?:next|first|other|another|winner|buyer|bidder|person|queue|line|list|runner|second|backup|claimant|one|in|current|new|top|lucky|following)$/.test(w))) return false;
+  return true;
+};
 /** A purpose clause is cut away first, so the "to" of "to keep to my budget" is never a recipient. */
-const LOGISTICS_TO = { test: (rest: string) => LOGISTICS_RE.test(rest.slice(0, rest.search(PURPOSE_TO) < 0 ? rest.length : rest.search(PURPOSE_TO))) };
+const LOGISTICS_TO = { test: (rest: string) => logisticsTo(rest.slice(0, rest.search(PURPOSE_TO) < 0 ? rest.length : rest.search(PURPOSE_TO))) };
 
 /** Handing a thing onward: a particle, a person after "to", or a plan said in the future. */
 function handsOnward(head: string, rest: string): boolean {
@@ -801,7 +820,7 @@ function handsAway(text: string): LetGo {
     if (/\bto\s+(?:me|us)\b/.test(rest)) continue;
     if (LOGISTICS_TO.test(rest)) continue;
     if (!/^\s+(?:up|over|on|lot|#|\d|it|this|that|the|a|an|my|your|our|back)\b/.test(rest)) continue;
-    if (NAMES_THE_LOT.test(rest) || QUEUE_TO.test(rest) || /^\s+(?:up|back)\b/.test(rest)) {
+    if (NAMES_THE_LOT.test(rest) || QUEUE_TO.test(rest) || /^\s+(?:up|back)\b/.test(rest) || /^\s+(?:it|this|that|this one|them)\s+up\b/.test(rest)) {
       out = stronger(out, 'release');
     } else if (handsOnward(before(text, m), rest)) {
       out = stronger(out, 'handoff');
@@ -894,9 +913,10 @@ function boundTakeBack(text: string, m: RegExpExecArray): ReleaseKind {
   if (/^\s+(?:lots?\s*#?\s*\d|#\s*\d|claim|spot|dibs|bid|it)\b/.test(rest)) return 'strong';
   if (!/^withdr/.test(m[0]) && /^\s+\d(?!\d*\s*(?:dollars?|bucks|%))/.test(rest)) return 'strong';
   if (/^\s+(?:this|that)(?:\s+one)?(?:\s+(?:please|sorry|today|for now|to|because|due|on|lot|#)\b.*)?\s*$/.test(rest)) return 'strong';
-  if (/^\s+(?:my|our|your|the)\s+(?:claim|spot|dibs|bid|lot|one|item)\b/.test(rest)) return 'strong';
+  if (/^\s+(?:my|our|your|the|this|that)\s+(?:claim|spot|dibs|bid|lot|one|item|name)\b/.test(rest)) return 'strong';
+  if (/^withdr/.test(m[0]) && /^\s+from\s+(?:the|this|that|my)\s+(?:sale|auction|lot|deal|list|line|queue|purchase|order)\b/.test(rest)) return 'strong';
   // An order or a purchase: "cancel my order with the other shop" is another shop's order.
-  const thing = rest.match(/^\s+(?:my|our|your|the)\s+(?:order|purchase)\b(.*)$/);
+  const thing = rest.match(/^\s+(?:my|our|your|the|this|that)\s+(?:order|purchase)\b(.*)$/);
   if (thing) {
     // The lot named in full binds the act, so any tail keeps it and no claim beside it governs it.
     // Otherwise the slots behind the order decide: another shop, another object or a channel is talk,
@@ -908,6 +928,9 @@ function boundTakeBack(text: string, m: RegExpExecArray): ReleaseKind {
   return /^\s+me(?:\s+(?:from|off|out)\b.*)?\s*$/.test(rest) ? 'strong' : null;
 }
 
+/** Out of the sale itself: the purchase, the deal, the order, this sale. */
+const OF_THE_SALE = /^of\s+(?:the|this|that|my|our)\s+(?:purchase|deal|order|sale|auction|buy|transaction|claim|spot|line|list|queue)\b/;
+
 function letsGo(text: string): ReleaseKind {
   const bound = strongestRelease(
     releaseKinds(text, /\b(?:withdraw(?:ing|n|s)?|withdrew)\b/g, (m) => boundTakeBack(text, m)),
@@ -916,7 +939,7 @@ function letsGo(text: string): ReleaseKind {
       // A pronoun object is read by its slots, and a named claim, spot or lot is always strong.
       const pronoun = rest.match(/^\s+(?:this one|it|this|that|them)\b(.*)$/);
       if (pronoun) return pronounRelease(pronoun[1]);
-      return /^\s+(?:(?:my|the|this|that)?\s*(?:claim|spot|lot|#|\d)|me\s+(?:from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|line|queue|list for)))\b/.test(rest)
+      return /^\s+(?:(?:(?:my|the|this|that)?\s*(?:claim|spot|lot|#|\d))|(?:me\s+(?:from|off)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|(?:the|your|this|that|my|our)\s+(?:lot|line|queue|list|sale|thread|order)))|my\s+name)\b/.test(rest)
         ? 'strong'
         : null;
     }),
@@ -930,15 +953,16 @@ function letsGo(text: string): ReleaseKind {
       // positive: out of a place or stock, out with or at or in or on or for or to something, or out
       // doing something. The lot, this one, or it named after it is the act itself.
       if (/^(?:of|on|for)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|item|one|sale)|my\s+(?:claim|spot))\b/.test(rest)) return true;
+      if (OF_THE_SALE.test(rest)) return true;
       if (circumstanceTail(rest) && !/^(?:with|at|in|on|for|by|around|near)\s+(?!(?:\w+\s+){1,2}\w+ing\b)/.test(rest.replace(/^(?:with|in|on|for)\s+(?=(?:the\s+middle|the\s+thick|the\s+face|\w+\s+reasons?|a\s+move|financial|medical|family|personal))/, ''))) return true;
       if (/^(?:of|with|at|in|on|for|to|from|into|by|near|around|here|there|late|early|tonight|tomorrow|today until)\b/.test(rest) && !/^(?:because|due to|to save)\b/.test(rest)) return false;
       if (/^\w+ing\b/.test(rest) && !/^(?:knowing|given|considering|regarding|during)\b/.test(rest)) return false;
       return true;
     }) ||
-    lands(text, /\blet\b/g, (m) => {
+    lands(text, /\blet(?:s|ting)?\b/g, (m) => {
       const rest = after(text, m);
       if (/^\s+(?:me|us)\b/.test(rest)) return false;
-      if (/^\s+(?:it|this|that|the\s+\w+|lot\s*#?\s*\d|#\s*\d|my\s+(?:claim|spot))\s+go\b/.test(rest)) return true;
+      if (/^\s+(?:it|this(?:\s+one)?|that(?:\s+one)?|the\s+\w+|lot\s*#?\s*\d|#\s*\d|my\s+(?:claim|spot))\s+go\b/.test(rest)) return true;
       return (
         /^\s+(?:the\s+)?(?:next|someone|somebody|anyone|anybody|whoever|another|other)(?:\s+(?:person|buyer|bidder|one|else|in line))?\s+have\s+(?:it|this|that|lot|#|\d|the|my)\b/.test(rest) ||
         /^\s+\w+\s+have\s+(?:it|this|that|lot|#|\d|my\s+(?:claim|spot))\b/.test(rest)
@@ -949,14 +973,17 @@ function letsGo(text: string): ReleaseKind {
       const rest = stripCourtesy(after(text, m)).trim();
       // Backing out is the act. It stands unless it is backing out of or into a place or onto a thing.
       if (/^(?:of|on|for)\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:item|one|sale)|my\s+(?:claim|spot))\b/.test(rest)) return true;
+      if (OF_THE_SALE.test(rest)) return true;
       if (/^(?:of|into|onto|from|through)\b/.test(rest)) return false;
       return !/^(?:with|at)\b/.test(rest) || letGoTailKind(rest) !== 'talk';
     }) ||
     /\b(?:changed my mind|scratch that)\b/.test(text) ||
     lands(text, /\btake me off\b/g, (m) =>
       /^\s*(?:please|sorry)?\s*$/.test(after(text, m)) ||
-      /^\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|the\s+(?:lot|line|queue|list))\b/.test(after(text, m)),
-    )
+      /^\s+(?:lots?\s*#?\s*\d|#\s*\d|\d|this|it|that|(?:the|your|this|that|my|our)\s+(?:lot|line|queue|list|sale|order))\b/.test(after(text, m)),
+    ) ||
+    // Scratching, deleting or voiding what is mine in the sale lets go of it.
+    lands(text, /\b(?:scratch|delete|erase|strike|void|nix|ditch|kill)\s+(?:my|our|the|this|that)\s+(?:claim|spot|order|purchase|name|bid|dibs|lot)\b/g)
   );
   return strong ? 'strong' : bound;
 }
@@ -1030,7 +1057,7 @@ function followsQueueWord(raw: string): QueueFollow {
 
 function asksBackup(text: string): boolean {
   // "Second please" and "put me second for lot 3" queue behind the winner. A second bowl does not.
-  const second = lands(text, /\bsecond\b/g, (m) => {
+  const second = lands(text, /\b(?:second|2nd|third|3rd|fourth|4th|alternate|stand ?by|runner[- ]?up|waitlist(?:ed)?|wait list(?:ed)?|waiting list)\b/g, (m) => {
     const rest = after(text, m);
     // A place in line is asked for structurally: "second" opens its clause (filler allowed), or a person is put
     // there, "put me second", "I am second". Any determiner, number or describing word in front of it in the
@@ -1048,6 +1075,17 @@ function asksBackup(text: string): boolean {
     return follow !== 0;
   });
   if (second) return true;
+  // Being put on the line itself: "put me in line", "add me to the waitlist", "sign me up for the waitlist",
+  // "waitlist me please". The person is the one placed, so the act is bound by the frame.
+  if (
+    lands(text, /\b(?:(?:put|add|place|list|sign|get|slot|pencil|write|mark|note|enter|log|register)\s+(?:me|my\s+name)(?:\s+(?:down|up))?\s+(?:in|on|to|onto|into|for|at)\s+(?:the\s+|a\s+|your\s+|that\s+)?(?:\w+\s+)?(?:line|queue|wait\s?list|waiting\s+list|standby|stand\s+by|reserve|list)|(?:wait\s?list|queue|line)\s+me(?:\s+up)?)\b/g, (m) => {
+      const follow = followsQueueWord(after(text, m));
+      if (follow === 2) queueRead.weak = true;
+      return follow !== 0;
+    })
+  ) {
+    return true;
+  }
   return lands(text, /\bback ?up\b/g, (m) => {
     const rest = stripCourtesy(after(text, m));
     if (/^\s*(?:please|sorry|thanks|thank you)?\s*$/.test(rest)) return true;
@@ -1244,15 +1282,31 @@ const UNIT_AFTER =
   /^(?:\s*(?:%|")|\s+(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|inch(?:es)?|cm|mm|leaves|leaf|dollars?|bucks|percent|am|pm|stars?|plants?|items?|pots?|cuttings?|seeds?|pounds?|lbs?|ounces?|oz|grams?|kg|miles?|km|feet|foot|ft|yards?|photos?|pictures?|people|persons?|buyers?|watchers?|boxes|comments?|views?|likes?)\b)/i;
 const LOT_NUMBER = String.raw`(\d{1,3})(?![\d\w%]|\.\d)`;
 /**
- * Words that may stand right behind a lot number in a list: a courtesy, a connector, a claim word, or the
- * payment and pickup talk that closes a claim. Any other word behind a number makes it a count of something
- * ("4 quart bowl", "4 pack", "4 tonight"), so a number is a lot by the slot it fills, never by a unit list.
+ * Words that may stand right behind a lot number joined only by a comma or a space: a courtesy, a connector, a
+ * claim word, or the payment and pickup talk that closes a claim. Any other word there makes it a count of
+ * something ("4 quart bowl", "4 pack would be great", "4 tonight works").
  */
 const AFTER_LOT =
-  /^(?:please|pls|plz|thanks|thank|thx|ty|and|also|plus|with|then|too|as|along|together|in|to|through|thru|for|on|mine|sold|claim|claimed|dibs|next|backup|back|pay|paying|paid|will|ill|i|ive|im|can|we|ship|shipping|send|venmo|paypal|zelle|cash|cashapp|if|or|but|so|ok|okay|yes|asap|total|same|both|each|all|pickup|pick|after|before|at|by|from|until|when|while|once|because|since)\b/i;
-/** A unit, a clock time, or anything but a closing word after a number, so no word list decides it. */
-function countedAfter(text: string): boolean {
+  /^(?:please|pls|plz|thanks|thank|thx|ty|and|also|plus|with|then|too|as|along|together|through|thru|for|on|mine|sold|claim|claimed|dibs|next|backup|back|pay|paying|paid|will|ill|i|ive|im|can|we|ship|shipping|send|venmo|paypal|zelle|cash|cashapp|if|or|but|so|ok|okay|yes|asap|total|same|both|each|all|pickup|pick|after|before|at|by|from|until|when|while|once|because|since)\b/i;
+/** A measure after a number: a unit, a clock time, a counted plural, or a range of them ("4 to 5 inches"). */
+const MEASURE_UNIT =
+  /^(?:quarts?|gallons?|gal|liters?|litres?|pints?|cups?|inch(?:es)?|in\.|ft|oz|ml|packs?|tiers?|stems?|blooms?|leaf|leaves|tall|wide|long|deep|high)\b/i;
+function measureAfter(text: string): boolean {
   if (UNIT_AFTER.test(text) || /^\s+o'?clock\b/i.test(text)) return true;
+  const range = text.match(/^\s*(?:-|–|—|to|through|thru)\s*\d+(?:\.\d+)?(.*)$/i);
+  if (range && (UNIT_AFTER.test(range[1]) || MEASURE_UNIT.test(range[1].trim()) || measureAfter(range[1]))) return true;
+  const word = text.match(/^\s+([a-z']+)/i)?.[1];
+  if (word !== undefined && MEASURE_UNIT.test(word)) return true;
+  const plural = text.match(/^\s+([a-z]{3,}s(?<![sui]s))\b/i)?.[1].toLowerCase();
+  return plural !== undefined && !/^(?:thanks|dibs|this|yes|plus|always|unless|across|besides|lots)$/.test(plural);
+}
+/**
+ * A number joined by a comma or a space is a lot only when the next word closes it. A number joined by an explicit
+ * connector ("and", "plus", "also", "&") or standing right behind its act word is a lot unless a measure follows.
+ */
+function countedAfter(text: string, joined = false): boolean {
+  if (measureAfter(text)) return true;
+  if (joined) return false;
   const word = text.match(/^\s+([a-z']+)/i)?.[1];
   if (word === undefined) return false;
   // A time closes a list only when nothing follows it: "3 and 4 tonight" lists, "4 tonight works" counts.
@@ -1260,10 +1314,12 @@ function countedAfter(text: string): boolean {
   return !AFTER_LOT.test(word);
 }
 const LIST_NEXT = new RegExp(
-  String.raw`^\s*(?:,\s*(?:(?:and|plus|then|also)(?:\s+(?:also|then))?\s+|&\s*)?|(?:and|plus|also|with|then)(?:\s+(?:also|then))?\s+|as well as\s+|along with\s+|together with\s+|in addition to\s+|&\s*|\+\s*|/\s*|\s+)(?:(?:lots?|items?|number)\s*#?\s*|#\s*)?` + LOT_NUMBER,
+  String.raw`^\s*(?:,\s*(?:(?:and|plus|then|also)(?:\s+(?:also|then))?\s+|&\s*(?:also\s+)?)?|(?:and|plus|also|with|then)(?:\s+(?:also|then))?\s+|as well as\s+|along with\s+|together with\s+|in addition to\s+|&\s*(?:also\s+)?|\+\s*|/\s*|\s+)(?:(?:lots?|items?|number)\s*#?\s*|#\s*)?` + LOT_NUMBER,
   'i',
 );
 const RANGE_NEXT = new RegExp(String.raw`^\s*(?:-|–|—|through|thru|to)\s*(?:(?:lots?|items?|number)\s*#?\s*|#\s*)?` + LOT_NUMBER, 'i');
+/** True when the connector in front of a list number is explicit, so only a measure can refuse it. */
+const EXPLICIT_JOIN = /(?:\band\b|&|\bplus\b|\balso\b|\bwith\b|\bthen\b|\+|as well as|along with|together with|in addition to)/i;
 
 /** The rest of a lot list after its first number, and where the list ends. */
 function listRest(text: string, from: number): { lots: FoundLot[]; end: number } {
@@ -1275,7 +1331,7 @@ function listRest(text: string, from: number): { lots: FoundLot[]; end: number }
   if (range && Number.isFinite(first)) {
     const end = from + range[0].length;
     const last = Number(range[1]);
-    if (!countedAfter(text.slice(end)) && last > first && last - first <= 30) {
+    if (!countedAfter(text.slice(end), true) && last > first && last - first <= 30) {
       for (let n = first + 1; n <= last; n += 1) lots.push({ lot: n, at: end - range[1].length });
       at = end;
     }
@@ -1284,7 +1340,7 @@ function listRest(text: string, from: number): { lots: FoundLot[]; end: number }
     const m = text.slice(at).match(LIST_NEXT);
     if (!m) break;
     const end = at + m[0].length;
-    if (countedAfter(text.slice(end))) break;
+    if (countedAfter(text.slice(end), EXPLICIT_JOIN.test(m[0].replace(/\d+$/, '')))) break;
     lots.push({ lot: Number(m[1]), at: end - m[1].length });
     at = end;
   }
@@ -1314,7 +1370,7 @@ function lotsIn(text: string, intent: Intent, maxLot?: number): number[] {
         const rest = text.slice(m.index + m[0].length).match(AT_ACT);
         if (!rest) continue;
         const end = m.index + m[0].length + rest[0].length;
-        if (countedAfter(text.slice(end))) continue;
+        if (countedAfter(text.slice(end), true)) continue;
         found.push({ lot: Number(rest[1]), at: end - rest[1].length }, ...listRest(text, end).lots);
       }
       // A bare list opening a clause, with its act word right after it: "3 and 4 mine".
