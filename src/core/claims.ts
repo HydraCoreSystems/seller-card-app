@@ -464,6 +464,7 @@ function isQuestion(clause: Clause): boolean {
     // claimed", "tell me if", "let me know whether", "curious who has it".
     /^(?:i\s+(?:am\s+|'m\s+)?)?(?:just\s+)?(?:wondering|wonder|curious|checking|asking|want to know|need to know|trying to see|trying to find out|tell me|let me know|do you know|does anyone know|anyone know|anybody know|know)\s+(?:if|whether|who|what|which|when|where|how|about|is|are)\b/.test(t) ||
     /^(?:am|are)\s+(?:i|we)\b/.test(t) ||
+    /^(?:is\s+)?(?:lots?\s*#?\s*\d+|#\s*\d+|this(?:\s+one)?|it|that(?:\s+one)?)\s+(?:is\s+)?(?:still|yet)\s+(?:up for grabs|available|open|for sale|free|there|around|unclaimed|up)\b/.test(t) ||
     /^(?:is it|am i|are we)?\s*(?:too late|not too late|still time|in time)\b/.test(t) ||
     /\b(?:claimed|sold|taken|available|open|free|gone)\s+or\s+(?:still\s+|not\s+)?(?:available|not|claimed|sold|open|free|taken|gone)\b/.test(t) ||
     /^(?:please\s+)?(?:i\s+(?:was|am|'m|have been|'ve been)\s+)?(?:just\s+)?(?:wondering|wanting to know|wanting to see|hoping to find out|hoping to know|please advise|advise|curious|checking|asking|trying to find out|trying to see|tell me|let me know)\b.*\b(?:if|whether|who|what|which|when|where|how)\b/.test(t) ||
@@ -952,6 +953,15 @@ function boundTakeBack(text: string, m: RegExpExecArray): ReleaseKind {
   return /^\s+me(?:\s+(?:from|off|out)\b.*)?\s*$/.test(rest) ? 'strong' : null;
 }
 
+/**
+ * The queue recipient, read once: the next person, whoever is waiting or next, the person behind or after me.
+ * Shared by the let have, can have and transfer frames. A role or a carrier is never one.
+ */
+const QUEUE_RECIPIENT =
+  '(?:(?:the\\s+)?(?:next|first)(?:\\s+(?:person|buyer|bidder|one|guy|lady|claimant|in\\s+line))?|(?:the\\s+)?(?:person|buyer|bidder|one|guy|lady|claimant)\\s+(?:behind|after|waiting|next|below|in\\s+line)(?:\\s+(?:me|us|him|her))?(?:\\s+in\\s+(?:line|the\\s+queue))?|(?:the\\s+)?(?:person|buyer|bidder|one|guy|lady)\\s+(?:who\\s+is|that\\s+is|who\'s|is)\\s+(?:waiting|next|behind|after)|(?:someone|somebody|anyone|anybody)(?:\\s+else)?|whoever(?:\\s+(?:is|\'s)\\s+(?:waiting|next|behind|after|in\\s+line|first|up))?|another(?:\\s+(?:person|buyer|bidder|one))?|other(?:\\s+(?:person|buyer|bidder|one))?)';
+const QUEUE_HAS_IT = new RegExp('\\b' + QUEUE_RECIPIENT + '\\s+(?:can|could|may|should|is welcome to|are welcome to|is free to|gets? to)\\s+have\\s+(?:it|this|that|lot|#|\\d|the\\s+lot)', 'i');
+const LET_QUEUE_HAVE = new RegExp('^\\s+' + QUEUE_RECIPIENT + '\\s+have\\s+(?:it|this|that|lot|#|\\d|the|my)\\b');
+
 /** Out of the sale itself: the purchase, the deal, the order, this sale. */
 const OF_THE_SALE = /^of\s+(?:(?:the|this|that|my|our)\s+(?:purchase|deal|order|sale|auction|buy|transaction|claim|spot|line|list|queue)|buying|purchasing|getting|taking)\b/;
 
@@ -978,11 +988,14 @@ const NEGATED_FIT = new RegExp(
 /** Not needing or wanting the lot any longer: "I do not need lot 3 any longer", "don't want it anymore". */
 const NO_LONGER_NEEDED = new RegExp('\\b(?:do not|don\'t|dont|did not|didn\'t|no longer|can no longer|will no longer)' + ADVERBS + '\\s+(?:need|want|require)\\s+' + ACQUIRE_OBJECT + '\\b', 'g');
 /** Only a close, a reason or a change of mind may follow a negated acquisition; anything else places it. */
+/** One closer slot for every release frame: a time, a change of mind, or a plain close. */
+const CLOSER =
+  /^(?:any longer|any more|anymore|right now|at the moment|at this time|this time|this round|this once|this week|today|tonight|for now|for today|for the moment|after all|now|unfortunately|sadly|sorry|though|honestly|at all)\b/;
 const acquisitionTail = (raw: string): boolean => {
   const tail = stripCourtesy(raw)
     .trim()
     .replace(/^(?:on|for|of|with)\s+(?:lots?\s*#?\s*\d+|#\s*\d+|this|it|that|the\s+lot)\b\s*/, '');
-  return tail === '' || /^(?:any longer|any more|right now|at the moment|at this time|today|this week|after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
+  return tail === '' || CLOSER.test(tail) || /^(?:because|due to|since|as|unfortunately|sadly|my|i)\b/.test(tail);
 };
 
 /** The sale itself as an object: the lot, this one, it, the round, or the speaker's own claim. */
@@ -1010,10 +1023,10 @@ const leavesByParticle = (text: string, m: RegExpExecArray): boolean => {
   }
   // A drop or a pull of a thing out is packing or pulling: those verbs need the sale object around the particle.
   if (/^(?:drop|pull|check|tap|duck|fall|stand)/.test(lead) && !(objectBefore || objectAfter)) return false;
-  return rest === '' || /^(?:after all|anymore|any more|now|because|due to|since|as|unfortunately|sadly|my|i|for now|this time|today|on this one|of this)\b/.test(rest) || (objectAfter && /^(?:lots?\s*#?\s*\d|#\s*\d)/.test(rest));
+  return rest === '' || (CLOSER.test(rest) || /^(?:because|due to|since|as|my|i|on this one|of this)\b/.test(rest)) || (objectAfter && /^(?:lots?\s*#?\s*\d|#\s*\d)/.test(rest));
 };
 /** Reversing what the speaker holds in the sale: "undo my claim", "reverse my spot", "rescind my bid". */
-const REVERSE_OWN = /\b(?:undo(?:ing)?|reverse|reversing|revoke|revoking|rescind(?:ing)?|annul(?:ling)?|void(?:ing)?|clear(?:ing)?|erase|erasing)\s+(?:my|our|the|this|that)\s+(?:claim|spot|name|bid|dibs|place|position|reservation)\b/;
+const REVERSE_OWN = /\b(?:undo(?:ing)?|reverse|reversing|revoke|revoking|rescind(?:ing)?|annul(?:ling)?|void(?:ing)?|clear(?:ing)?|erase|erasing|wipe|wiping|(?:cross|crossing|strike|striking|scratch|scratching)\s+out|(?:take|taking)\s+(?:out|down))\s+(?:my|our|the|this|that)\s+(?:claim|spot|name|bid|dibs|place|position|reservation)\b|\b(?:wipe|wiping|clear|clearing|erase|erasing|cross|crossing|strike|striking|scratch|scratching|take|taking|delete|deleting|remove|removing|pull|pulling|drop|dropping|bump|bumping)\s+(?:out\s+|off\s+|down\s+|away\s+)?(?:me|my\s+(?:name|claim|spot|bid|dibs|place|position|reservation))(?:\s+(?:out|off|down|away))?\s+(?:from|off|on|for|of)\s+(?:lots?\s*#?\s*\d+|#\s*\d+|this|it|that|the\s+lot)\b/;
 
 function letsGo(text: string): ReleaseKind {
   const bound = strongestRelease(
@@ -1054,7 +1067,7 @@ function letsGo(text: string): ReleaseKind {
       return (
         /^\s+(?:the\s+)?(?:next|someone|somebody|anyone|anybody|whoever|another|other)(?:\s+(?:person|buyer|bidder|one|else|in line))?\s+have\s+(?:it|this|that|lot|#|\d|the|my)\b/.test(rest) ||
         /^\s+\w+\s+have\s+(?:it|this|that|lot|#|\d|my\s+(?:claim|spot))\b/.test(rest) ||
-        /^\s+(?:the\s+)?(?:person|buyer|bidder|one|guy|lady|claimant)\s+(?:behind|after|waiting|next|below|in\s+line)\b[^,]*?\s+have\s+(?:it|this|that|lot|#|\d|the|my)\b/.test(rest)
+        LET_QUEUE_HAVE.test(rest)
       );
     }) ||
     // Backing out of the lot lets go. Backing out of a driveway or a parking spot does not.
@@ -1081,7 +1094,7 @@ function letsGo(text: string): ReleaseKind {
     lands(text, /\bnot for me\b/g, (m) => acquisitionTail(after(text, m))) ||
     /\b(?:give|hand|send|put|set)\s+(?:this one|it|this|that|lot\s*#?\s*\d+|#\s*\d+)\s+back\b/.test(text) ||
     /\bup for grabs\b/.test(text) ||
-    /\b(?:someone|somebody|anyone|anybody|whoever|the next (?:person|buyer|one))(?:\s+else)?\s+(?:can|could|may|should|is welcome to|are welcome to)\s+have\s+(?:it|this|that|lot|#|\d)/.test(text) ||
+    QUEUE_HAS_IT.test(text) ||
     /\breturn\s+(?:it|this|that|this one|lot\s*#?\s*\d+|#\s*\d+)\s+to\s+(?:the\s+)?(?:queue|line|list|sale|pool)\b/.test(text) ||
     /\bno longer\s+(?:interested|need(?:ed)?|want(?:ed)?|wanting)\b/.test(text) ||
     /\bskip\s+(?:this|it|that|lot\s*#?\s*\d+|#\s*\d+|this one)\b/.test(text) ||
@@ -1284,11 +1297,20 @@ const OTHER_VENUE_DET = new RegExp('\\b(?:another|a\\s+different|a\\s+separate|a
 const VENUE_BRAND =
   /\b(?:in|on|with|at|from|through|via|over\s+(?:on|at)|from)\s+(?:ebay|etsy|poshmark|mercari|whatnot|vinted|depop|tiktok(?:\s+shop)?|instagram|offerup|craigslist|amazon|temu|shein|walmart|target|costco|shopify|grailed|therealreal|reverb|marketplace|facebook\s+marketplace)\b/;
 const VENUE_NAME = /\b(?:on|through|via|over\s+on|over\s+at)\s+([a-z][a-z0-9']{2,})\b/g;
+/** Behind a bare in or at a name is a venue only when it is not a common place, time or manner word. */
+const VENUE_NAME_IN_AT = /\b(?:in|at)\s+([a-z][a-z0-9']{4,})\b/g;
+const NOT_A_PLACE_WORD =
+  /^(?:paste|front|place|chat|there|advance|general|writing|return|person|queue|least|school|midnight|dinner|breakfast|lunch|supper|checkout|pickup|payment|bulk|former|latter|number|quantity|total|particular|addition|exchange|between|future|order|stock|error|honesty|passing|public|private|which|where|while|until|about|above|after|again|ahead|alone|always|another|around|before|behind|below|beside|beyond|inside|outside|though|through|toward|towards|under|within|without|yesterday|tomorrow|tonight|evening|morning|afternoon|weekend|weeknight|summer|winter|spring|autumn|january|february|march|april|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|great|short|small|large|whole|entire|every|other|almost|likely|really|simply|actually|please|thanks|sorry|before|during)$/;
 const venueInPiece = (piece: string): boolean => {
   if (OTHER_VENUE_DET.test(piece) || VENUE_BRAND.test(piece)) return true;
   for (const m of piece.matchAll(VENUE_NAME)) {
     const word = m[1];
     if (NOT_A_VENUE_NAME.test(word) || TIME_OBJECT.test(word) || /^\d/.test(word)) continue;
+    return true;
+  }
+  for (const m of piece.matchAll(VENUE_NAME_IN_AT)) {
+    const word = m[1];
+    if (NOT_A_VENUE_NAME.test(word) || NOT_A_PLACE_WORD.test(word) || TIME_OBJECT.test(word) || QUEUE_THING.test(word) || /^\d/.test(word)) continue;
     return true;
   }
   return false;
